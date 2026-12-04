@@ -465,8 +465,15 @@ function findOwnScript() {
 	const script = document.currentScript;
 	return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 }
-function scriptSettings(src) {
+function scriptHost(src) {
+	const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
+	return m ? m[1].toLowerCase() : "";
+}
+function scriptSettings(src, skip) {
 	const options = parseQueryString(src, iframely.SUPPORTED_QUERY_STRING.concat("cdn", "cancel", "cancel_link", "nonce"));
+	if (skip) Object.keys(options).forEach((name) => {
+		if (skip(name)) delete options[name];
+	});
 	if (options.cancel) {
 		if (options.cancel === "0" || options.cancel === "false") setCancelLink("url");
 		delete options.cancel;
@@ -474,18 +481,28 @@ function scriptSettings(src) {
 	return options;
 }
 function readScriptSettings(ownScript, cdnConfigured) {
+	let ownHost = "";
 	if (ownScript) {
 		const src = scriptSrc(ownScript);
 		const options = scriptSettings(src);
+		ownHost = scriptHost(src);
 		const m = src.match(iframely.CDN_RE);
 		if (m && !options.cdn && !cdnConfigured) iframely.CDN = m[1];
 		if (Object.keys(options).length > 0) return options;
 	}
+	const hosts = knownDomains().concat(ownHost, document.location.host).map((host) => host.toLowerCase());
+	const config = iframely.config;
+	const pageHas = (name) => {
+		if (name === "cdn") return cdnConfigured;
+		if (name === "key" || name === "api_key") return config.key !== void 0 || config.api_key !== void 0;
+		return config[name === "cancel" ? "cancel_link" : name] !== void 0;
+	};
 	const scripts = document.querySelectorAll("script[src*=\"embed.js\"], script[src*=\"iframely.js\"]");
 	for (const script of scripts) {
 		const src = scriptSrc(script);
-		if (script !== ownScript && iframely.SCRIPT_RE.test(src)) {
-			const options = scriptSettings(src);
+		const host = scriptHost(src);
+		if (script !== ownScript && iframely.SCRIPT_RE.test(src) && host && hosts.indexOf(host) > -1) {
+			const options = scriptSettings(src, pageHas);
 			if (Object.keys(options).length > 0) return options;
 		}
 	}

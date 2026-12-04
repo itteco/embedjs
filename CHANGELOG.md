@@ -12,8 +12,23 @@
   URL, and a link that has it is built as an iframe of its own instead of joining an import request. See
   [USAGE.md](USAGE.md#markup-the-script-works-with).
 
+### Fixed
+
+- Another widget's `embed.js?...` tag can no longer provide the settings of the page. 2.0.1 still read the first
+  other `embed.js` or `iframely.js` tag with a query string when the script's own tag had none, and when there was no
+  own tag at all (the ES module, a bundled script). What it found there replaced a pre-set config, the key included,
+  and its `?cdn=` became the CDN. Such a tag is now read only from an Iframely domain, your CDN, the host of the
+  script's own tag or the host of the page, and it only adds settings the page has not set: a pre-set key, in either
+  spelling, and a configured CDN stay as they are.
+
 ### Changed
 
+- The cloud script from API embed codes no longer takes the key from a self-hosted `embed.js?key=...` tag on another
+  host, such as an asset host or a CDN host the page has not configured. A page that loads both copies got its
+  settings from that tag when the cloud copy started first; now it gets them only when the self-hosted copy starts
+  first. Load a single copy (request the codes with `omit_script=1`), or pre-set the config, which applies whichever
+  copy starts first: `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A
+  `//cdn.iframe.ly/embed.js?key=...` tag, or one on the host of the page, is read as before.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
   none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a

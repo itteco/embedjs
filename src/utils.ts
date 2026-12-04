@@ -498,14 +498,27 @@ function findOwnScript(): Element | null {
 	return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 }
 
-// The settings in a script src query string. ?cancel=0 is the pre-2.0
-// spelling of ?cancel_link=url, which wins when both are given: it is applied
-// later, by configure().
-function scriptSettings(src: string): Record<string, string> {
+// The host of a full script URL, in lower case; '' when it has none (file:).
+function scriptHost(src: string): string {
+	const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
+	return m ? m[1].toLowerCase() : '';
+}
+
+// The settings in a script src query string, without those `skip` names.
+// ?cancel=0 is the pre-2.0 spelling of ?cancel_link=url, which wins when both
+// are given: it is applied later, by configure().
+function scriptSettings(src: string, skip?: (name: string) => boolean): Record<string, string> {
 	const options = parseQueryString(
 		src,
 		iframely.SUPPORTED_QUERY_STRING.concat('cdn', 'cancel', 'cancel_link', 'nonce')
 	);
+	if (skip) {
+		Object.keys(options).forEach((name) => {
+			if (skip(name)) {
+				delete options[name];
+			}
+		});
+	}
 	if (options.cancel) {
 		if (options.cancel === '0' || options.cancel === 'false') {
 			setCancelLink('url');
@@ -528,14 +541,21 @@ function scriptSettings(src: string): Record<string, string> {
 //   own tag, the first other embed.js / iframely.js tag that carries settings
 //   provides them: API embed codes add the cloud script without a query
 //   string, and it may be the copy that boots on a page whose own tag has
-//   the key.
+//   the key. Such a tag is read only from a host that can be the page's
+//   Iframely script: an Iframely domain or the CDN, the host of `ownScript`,
+//   or the host of the page. And it only adds to what the page has set: a
+//   pre-set config, the key in either spelling included, and a configured
+//   CDN stay as they are.
 function readScriptSettings(
 	ownScript: Element | null,
 	cdnConfigured: boolean
 ): Record<string, string> {
+	let ownHost = '';
+
 	if (ownScript) {
 		const src = scriptSrc(ownScript);
 		const options = scriptSettings(src);
+		ownHost = scriptHost(src);
 
 		const m = src.match(iframely.CDN_RE);
 		if (m && !options.cdn && !cdnConfigured) {
@@ -547,15 +567,36 @@ function readScriptSettings(
 		}
 	}
 
+	const hosts = knownDomains()
+		.concat(ownHost, document.location.host)
+		.map((host) => host.toLowerCase());
+
+	const config = iframely.config;
+	const pageHas = (name: string): boolean => {
+		if (name === 'cdn') {
+			return cdnConfigured;
+		}
+		if (name === 'key' || name === 'api_key') {
+			return config.key !== undefined || config.api_key !== undefined;
+		}
+		return config[name === 'cancel' ? 'cancel_link' : name] !== undefined;
+	};
+
 	const scripts = document.querySelectorAll(
 		'script[src*="embed.js"], script[src*="iframely.js"]'
 	);
 
 	for (const script of scripts) {
 		const src = scriptSrc(script);
+		const host = scriptHost(src);
 
-		if (script !== ownScript && iframely.SCRIPT_RE.test(src)) {
-			const options = scriptSettings(src);
+		if (
+			script !== ownScript &&
+			iframely.SCRIPT_RE.test(src) &&
+			host &&
+			hosts.indexOf(host) > -1
+		) {
+			const options = scriptSettings(src, pageHas);
 
 			if (Object.keys(options).length > 0) {
 				return options;

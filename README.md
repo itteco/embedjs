@@ -97,7 +97,13 @@ them from the `src` of the `<script>` tag that loaded it. This works only when t
 
 Other files named `embed.js` on the page, such as the scripts of Instagram and TikTok embeds, do not change these
 settings or the CDN. The script looks at other `embed.js` and `iframely.js` tags only when its own tag has no
-parameters: that covers a page where the cloud copy from API embed codes starts first and your tag carries the key.
+parameters, and only at tags on an Iframely domain, on your CDN, on the host of its own tag or on the host of the
+page. What it reads there adds to a config you pre-set and does not replace any of it. That covers a page where the
+cloud copy from API embed codes starts first and a `//cdn.iframe.ly/embed.js?key=...` tag carries the key.
+
+The cloud copy does not read a self-hosted tag on any other host, so a page that loads both gets its key only when
+your copy starts first. Load a single copy there, as the [section above](#omit-cloud-embedjs-from-api-responses)
+describes, or pre-set the config, which applies whichever copy starts first.
 
 You can also pre-set the config before the script loads:
 
