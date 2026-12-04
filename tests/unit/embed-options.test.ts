@@ -1,0 +1,177 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import iframely from '../../src/iframely';
+import { boot as bootConst } from '../../src/const';
+import { boot as bootEvents } from '../../src/events';
+import { boot as bootUtils } from '../../src/utils';
+import { boot as bootImport } from '../../src/import';
+import { boot as bootAhref } from '../../src/ahref';
+import { boot as bootLazyIframe } from '../../src/lazy-iframe';
+
+// data-iframely-options on a link: the URL options of that one embed.
+beforeAll(() => {
+	bootConst();
+	bootEvents();
+	bootUtils();
+	bootImport();
+	bootAhref();
+	bootLazyIframe();
+});
+
+beforeEach(() => {
+	iframely.config = { key: 'k' };
+	document.body.innerHTML = '';
+	// Drops a pending import of the previous test.
+	iframely.unload();
+});
+
+const URL = 'https://x.example/1';
+const ENCODED = 'https%3A%2F%2Fx.example%2F1';
+
+function anchor(options?: unknown, iframelyUrl = '', url = URL): HTMLAnchorElement {
+	const wrapper = document.createElement('div');
+	wrapper.innerHTML =
+		'<div class="iframely-embed"><div class="iframely-responsive"><a></a></div></div>';
+	const a = wrapper.querySelector('a')!;
+	a.setAttribute('href', url);
+	a.setAttribute('data-iframely-url', iframelyUrl);
+	if (options !== undefined) {
+		a.setAttribute(
+			'data-iframely-options',
+			typeof options === 'string' ? options : JSON.stringify(options)
+		);
+	}
+	document.body.appendChild(wrapper);
+	return a;
+}
+
+// Unfurls one link and returns the address of its iframe.
+function unfurl(a: HTMLAnchorElement): string {
+	const container = a.closest('.iframely-embed')!;
+	iframely.load(a);
+	const iframe = container.querySelector('iframe')!;
+	return iframe.getAttribute('src') || iframe.getAttribute('data-iframely-url') || '';
+}
+
+describe('data-iframely-options', () => {
+	it('adds the options of the embed to its iframe address', () => {
+		const src = unfurl(anchor({ _start: 30, _cc: true, card: true, media: '0' }));
+		// A boolean stays true or false for a `_` option and becomes 1 or 0 for any other,
+		// like the options of the page.
+		expect(src).toBe(
+			'//cdn.iframe.ly/api/iframe?url=' +
+				ENCODED +
+				'&v=1&app=1&_start=30&_cc=true&card=1&media=0&key=k'
+		);
+	});
+
+	it('leaves a link without the attribute, or with an empty object, as it was', () => {
+		const plain = '//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&v=1&app=1&key=k';
+		expect(unfurl(anchor())).toBe(plain);
+		expect(unfurl(anchor({}))).toBe(plain);
+		expect(unfurl(anchor(''))).toBe(plain);
+	});
+
+	it('applies to that embed only', () => {
+		const first = anchor({ _start: 30 });
+		const second = anchor();
+		expect(unfurl(first)).toContain('&_start=30');
+		expect(unfurl(second)).not.toContain('_start');
+	});
+
+	it('lets an option of the embed replace the same setting of the page', () => {
+		iframely.config = {
+			key: 'k',
+			theme: 'light',
+			_showcaption: true,
+			media: 1,
+			language: 'de'
+		};
+		const src = unfurl(anchor({ theme: 'dark', _showcaption: false, media: '0' }));
+		expect(src).toBe(
+			'//cdn.iframe.ly/api/iframe?url=' +
+				ENCODED +
+				'&v=1&app=1&theme=dark&_showcaption=false&media=0&key=k&language=de'
+		);
+	});
+
+	it('sends the embed to the lazy loader with "lazy": 1', () => {
+		// The lazy loader is handed the iframe through a `load` event; an embed that is not
+		// lazy gets its address at once and no such event.
+		const lazyIframes: Element[] = [];
+		const stop = iframely.on('load', (target) => {
+			if (target instanceof HTMLIFrameElement) {
+				lazyIframes.push(target);
+			}
+		});
+		unfurl(anchor());
+		expect(lazyIframes).toHaveLength(0);
+		expect(unfurl(anchor({ lazy: 1 }))).toContain('&lazy=1');
+		expect(lazyIframes).toHaveLength(1);
+		stop();
+	});
+
+	it('adds the options to a full data-iframely-url too, without repeating what it has', () => {
+		const src = unfurl(
+			anchor(
+				{ _start: 30, theme: 'dark' },
+				'//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&key=own&theme=light'
+			)
+		);
+		expect(src).toBe(
+			'//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&key=own&theme=light&v=1&app=1&_start=30'
+		);
+	});
+
+	it('cannot change the page, the key or the host of the iframe', () => {
+		const src = unfurl(
+			anchor({
+				url: 'https://evil.example/',
+				key: 'other',
+				api_key: 'other',
+				cdn: 'evil.example',
+				CDN: 'evil.example',
+				v: 9,
+				app: 0,
+				'a&key': 'other',
+				'b=c': 1,
+				'': 1,
+				ok: 1
+			})
+		);
+		expect(src).toBe('//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&v=1&app=1&ok=1&key=k');
+	});
+
+	it('skips values that are not a string, a number or a boolean', () => {
+		const src = unfurl(anchor({ a: null, b: { c: 1 }, d: [1], _e: 'x y&z' }));
+		expect(src).toBe(
+			'//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&v=1&app=1&_e=x%20y%26z&key=k'
+		);
+	});
+
+	it('warns about an attribute that is not a JSON object and builds the embed without it', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		for (const value of ['{', '[1]', '"x"', '1', 'null', '_start=30']) {
+			expect(unfurl(anchor(value))).toBe(
+				'//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&v=1&app=1&key=k'
+			);
+		}
+		expect(warn).toHaveBeenCalledTimes(6);
+		warn.mockRestore();
+	});
+
+	it('keeps a link with options out of an import request', () => {
+		anchor(undefined, '', 'https://a.example/1');
+		const own = anchor({ _start: 30 }, '', 'https://b.example/2');
+		const container = own.closest('.iframely-embed')!;
+		anchor(undefined, '', 'https://c.example/3');
+		// The JSONP <script> is kept out of the document so jsdom never fetches it.
+		const append = vi.spyOn(document.head, 'appendChild').mockImplementation((node) => node);
+		iframely.trigger('load');
+		append.mockRestore();
+
+		expect(iframely.import.src).toContain('/api/import/v2');
+		expect(iframely.import.src).not.toContain('b.example');
+		expect(document.querySelectorAll('a[data-import-uri]')).toHaveLength(2);
+		expect(container.querySelector('iframe')!.getAttribute('src')).toContain('&_start=30');
+	});
+});

@@ -1,4 +1,4 @@
-/*! @iframely/embed.js 2.0.1 | MIT | https://github.com/itteco/embedjs */
+/*! @iframely/embed.js 2.1.0 | MIT | https://github.com/itteco/embedjs */
 import { t as iframely } from "./iframely.js";
 // src/dom-ready.ts
 var autorunDefault = true;
@@ -13,7 +13,7 @@ if (typeof document !== "undefined") DOMReady(() => {
 	if ((iframely.config.autorun ?? autorunDefault) !== false) iframely.trigger("load");
 });
 // src/constants.ts
-var LIB_VERSION = "2.0.1";
+var LIB_VERSION = "2.1.0";
 var CORE_API = [
 	"addEventListener",
 	"buildImportWidgets",
@@ -411,6 +411,32 @@ function addQueryString(href, options) {
 	});
 	return params.length ? href + (href.indexOf("?") > -1 ? "&" : "?") + params.join("&") : href;
 }
+var RESERVED_EMBED_OPTIONS = [
+	"url",
+	"v",
+	"app",
+	"key",
+	"api_key",
+	"cdn",
+	"CDN"
+];
+function getEmbedOptions(el) {
+	const options = {};
+	const json = el.getAttribute("data-iframely-options");
+	if (!json) return options;
+	let parsed;
+	try {
+		parsed = JSON.parse(json);
+	} catch {}
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		console.warn("Iframely cannot read \"data-iframely-options\": expected a JSON object in", el);
+		return options;
+	}
+	Object.entries(parsed).forEach(([key, value]) => {
+		if (/^[\w-]+$/.test(key) && RESERVED_EMBED_OPTIONS.indexOf(key) === -1 && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) options[key] = value;
+	});
+	return options;
+}
 function getEndpoint(src, options, config_params) {
 	let endpoint = src;
 	if (!ABSOLUTE_URL_RE.test(src)) {
@@ -697,7 +723,7 @@ function makeImportAPICall(elements, root) {
 		const options = parseQueryString(src, iframely.SUPPORTED_QUERY_STRING.concat("url"));
 		let url = options.url;
 		delete options.url;
-		let skipImport = options.import === "0" || options.import === "false" || options.playerjs === "1" || options.playerjs === "true";
+		let skipImport = options.import === "0" || options.import === "false" || options.playerjs === "1" || options.playerjs === "true" || Object.keys(getEmbedOptions(el)).length > 0;
 		if (!skipImport) {
 			const mBase = src.match(iframely.BASE_RE);
 			options.CDN = mBase && mBase[0];
@@ -868,11 +894,13 @@ function boot$7() {
 function unfurl(el) {
 	if (!el.getAttribute("data-iframely-url") && !el.getAttribute("href")) return;
 	let src;
+	const embedOptions = getEmbedOptions(el);
 	const dataIframelyUrl = el.getAttribute("data-iframely-url");
 	if (dataIframelyUrl && /^((?:https?:)?\/\/[^/]+)\/\w+/i.test(dataIframelyUrl)) src = getEndpoint(dataIframelyUrl, {
 		v: iframely.API_VERSION,
 		app: 1,
-		theme: iframely.config.theme
+		theme: iframely.config.theme,
+		...embedOptions
 	});
 	else if ((iframely.config.api_key || iframely.config.key) && iframely.CDN) {
 		if (!el.getAttribute("href")) {
@@ -883,7 +911,8 @@ function unfurl(el) {
 			url: el.getAttribute("href"),
 			v: iframely.API_VERSION,
 			app: 1,
-			theme: iframely.config.theme
+			theme: iframely.config.theme,
+			...embedOptions
 		}, iframely.SUPPORTED_QUERY_STRING);
 	} else console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js");
 	if (!src) el.removeAttribute("data-iframely-url");
@@ -1273,7 +1302,7 @@ function warnIfForeignCore() {
 	if (warnedForeignCore) return;
 	const missing = CORE_API.filter((name) => typeof iframely[name] !== "function");
 	const theirs = iframely.LIB_VERSION;
-	const otherMajor = typeof theirs === "string" && major(theirs) !== major("2.0.1");
+	const otherMajor = typeof theirs === "string" && major(theirs) !== major("2.1.0");
 	if (!missing.length && !otherMajor) return;
 	warnedForeignCore = true;
 	const owner = typeof theirs === "string" ? "embed.js " + theirs : "an embed.js without LIB_VERSION (1.x)";

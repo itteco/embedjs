@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.1.0 (unreleased)
+
+### Added
+
+- Options for one embed. A link can carry the [URL options](https://iframely.com/docs/options) of its embed in a
+  `data-iframely-options` attribute, as a JSON object: `data-iframely-options='{"_start": 30, "theme": "dark"}'`.
+  They go into the address of that embed's iframe, where an option replaces the same setting of the page and the
+  other settings of the page still apply. Before, options could only be set for the whole page, or by writing the
+  full iframe address with the key into `data-iframely-url`. The attribute cannot set the key, the CDN host or the
+  URL, and a link that has it is built as an iframe of its own instead of joining an import request. See
+  [USAGE.md](USAGE.md#markup-the-script-works-with).
+
 ## 2.0.1 (2026-11-25)
 
 A fix for pages that also load another provider's `embed.js`, such as an Instagram or TikTok embed, on top of 2.0.0.

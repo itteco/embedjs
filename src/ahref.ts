@@ -44,12 +44,19 @@ function unfurl(el: HTMLAnchorElement): void {
 	}
 	let src;
 
+	// The embed's own options (data-iframely-options) follow the library's
+	// parameters. One of them replaces the same setting of the page: `theme`
+	// here, and any other in getEndpoint, which skips a config key the
+	// address already has.
+	const embedOptions = utils.getEmbedOptions(el);
+
 	const dataIframelyUrl = el.getAttribute('data-iframely-url');
 	if (dataIframelyUrl && /^((?:https?:)?\/\/[^/]+)\/\w+/i.test(dataIframelyUrl)) {
 		src = utils.getEndpoint(dataIframelyUrl, {
 			v: iframely.API_VERSION,
 			app: 1,
-			theme: iframely.config.theme
+			theme: iframely.config.theme,
+			...embedOptions
 		});
 	} else if ((iframely.config.api_key || iframely.config.key) && iframely.CDN) {
 		if (!el.getAttribute('href')) {
@@ -63,7 +70,8 @@ function unfurl(el: HTMLAnchorElement): void {
 				url: el.getAttribute('href'),
 				v: iframely.API_VERSION,
 				app: 1,
-				theme: iframely.config.theme
+				theme: iframely.config.theme,
+				...embedOptions
 			},
 			iframely.SUPPORTED_QUERY_STRING
 		);

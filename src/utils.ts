@@ -3,7 +3,7 @@ import iframely from './iframely.js';
 // functions called after both modules have evaluated. Keep the namespace
 // import and keep cross-module use deferred (never at top level).
 import * as messaging from './messaging.js';
-import type { IframelyWidget } from './types.js';
+import type { ConfigValue, IframelyWidget } from './types.js';
 
 const ABSOLUTE_URL_RE = /^(?:https?:)?\/\//i;
 
@@ -389,6 +389,45 @@ export function addQueryString(href: string, options: Record<string, any>): stri
 	});
 
 	return params.length ? href + (href.indexOf('?') > -1 ? '&' : '?') + params.join('&') : href;
+}
+
+// What an embed's own options cannot set: the page's key, the host of the
+// iframe (`CDN` is how getEndpoint is told it) and what the library sets.
+const RESERVED_EMBED_OPTIONS = ['url', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
+
+// The URL options of one embed, from the `data-iframely-options` attribute of
+// its link: a JSON object of strings, numbers and booleans, such as
+// {"_start": 30, "theme": "dark"}. The attribute comes with stored content, so
+// anything else in it is skipped; names are limited to what can go into a
+// query string as it is.
+export function getEmbedOptions(el: Element): Record<string, ConfigValue> {
+	const options: Record<string, ConfigValue> = {};
+	const json = el.getAttribute('data-iframely-options');
+	if (!json) {
+		return options;
+	}
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(json);
+	} catch {
+		// Reported below.
+	}
+	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+		console.warn('Iframely cannot read "data-iframely-options": expected a JSON object in', el);
+		return options;
+	}
+
+	Object.entries(parsed).forEach(([key, value]) => {
+		if (
+			/^[\w-]+$/.test(key) &&
+			RESERVED_EMBED_OPTIONS.indexOf(key) === -1 &&
+			(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+		) {
+			options[key] = value;
+		}
+	});
+	return options;
 }
 
 export function getEndpoint(

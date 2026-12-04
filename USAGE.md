@@ -64,6 +64,21 @@ request codes with [`&omit_script=1`](https://iframely.com/docs/omit-script) and
 Links added after page load are picked up by calling `iframely.load()` again, or `iframely.load(anchor)` for a single
 link. `iframely.load(container, url)` appends a new link to a container and unfurls it in one step.
 
+**Options for one embed.** [URL options](https://iframely.com/docs/options) given in the script's query string or to
+`configure()` apply to every embed on the page. To set them for one embed, put them on its link as a JSON object:
+
+```html
+<div class="iframely-embed"><div class="iframely-responsive">
+    <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-iframely-url
+       data-iframely-options='{"_start": 30, "theme": "dark"}'></a>
+</div></div>
+```
+
+Values are strings, numbers or booleans. An option on a link replaces the same setting of the page for that embed, and
+the other settings of the page still apply. The page's key, the CDN host and the URL cannot be set this way. A link
+with options is always built as an iframe of its own, also when the other links of the page go into one import
+request. The attribute holds no key, so it is safe to keep in stored content.
+
 ## 2. ES module in a browser app
 
 ```js
