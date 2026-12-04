@@ -370,13 +370,24 @@ function renewDefaultStyles(): void {
 export function addQueryString(href: string, options: Record<string, any>): string {
 	const params: string[] = [];
 
+	// The parameters the address has already, by their whole names: `_hotkey=1`
+	// is not a `key`. The one exception is as old as the library: an address
+	// with `api_key` is not given a `key` too.
+	const query = href.indexOf('?');
+	const present = (query === -1 ? '' : href.slice(query + 1))
+		.split('&')
+		.filter((pair) => pair.indexOf('=') > -1)
+		.map((pair) => pair.slice(0, pair.indexOf('=')));
+	const has = (key: string) =>
+		present.indexOf(key) > -1 || (key === 'key' && present.indexOf('api_key') > -1);
+
 	Object.keys(options).forEach((key) => {
 		let value = options[key];
 
 		// array is used e.g. for import: uris and ids
 		if (Array.isArray(value)) {
 			value.forEach((item) => params.push(key + '=' + encodeURIComponent(item)));
-		} else if (typeof value !== 'undefined' && href.indexOf(key + '=') === -1) {
+		} else if (typeof value !== 'undefined' && !has(key)) {
 			// set explicitly in options, skip undefines
 
 			// Do not convert boolean for _option.

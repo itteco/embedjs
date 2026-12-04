@@ -94,6 +94,16 @@ describe('data-iframely-options', () => {
 		);
 	});
 
+	it('keeps a setting of the page whose name ends an option of the embed', () => {
+		iframely.config = { key: 'k', autoplay: 1 };
+		const src = unfurl(anchor({ _hotkey: 1, _autoplay: true }));
+		expect(src).toBe(
+			'//cdn.iframe.ly/api/iframe?url=' +
+				ENCODED +
+				'&v=1&app=1&_hotkey=1&_autoplay=true&key=k&autoplay=1'
+		);
+	});
+
 	it('sends the embed to the lazy loader with "lazy": 1', () => {
 		// The lazy loader is handed the iframe through a `load` event; an embed that is not
 		// lazy gets its address at once and no such event.

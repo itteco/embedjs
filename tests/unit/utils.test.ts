@@ -72,6 +72,22 @@ describe('addQueryString', () => {
 			'//host/p?a=1&c=3'
 		);
 	});
+
+	it('takes a key as present by its whole name only', () => {
+		expect(utils.addQueryString('//host/p?_hotkey=1&maxwidth=5', { key: 'k', width: 3 })).toBe(
+			'//host/p?_hotkey=1&maxwidth=5&key=k&width=3'
+		);
+		// Not in a value or in the path either.
+		expect(utils.addQueryString('//host/key=/p?url=x%3Fa&b=key=1', { key: 'k' })).toBe(
+			'//host/key=/p?url=x%3Fa&b=key=1&key=k'
+		);
+	});
+
+	it('does not add `key` to an address that has `api_key`', () => {
+		expect(utils.addQueryString('//host/p?api_key=own', { key: 'k', a: 1 })).toBe(
+			'//host/p?api_key=own&a=1'
+		);
+	});
 });
 
 describe('parseQueryString', () => {
