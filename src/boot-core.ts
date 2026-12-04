@@ -2,7 +2,7 @@ import iframely from './iframely.js';
 import { CORE_API, LIB_VERSION } from './constants.js';
 import { boot as bootConst } from './const.js';
 import { boot as bootEvents } from './events.js';
-import { boot as bootUtils } from './utils.js';
+import { boot as bootUtils, joinCore } from './utils.js';
 import { boot as bootMessaging } from './messaging.js';
 import { boot as bootIntersection } from './intersection.js';
 import { boot as bootTheme } from './theme.js';
@@ -28,7 +28,11 @@ export function bootCore(): boolean {
 		return false;
 	}
 	if (iframely._loaded) {
-		warnIfForeignCore();
+		// A core this copy can rely on gets the settings of this copy's tag.
+		// A foreign one is left alone: a 1.x core reads every tag by itself.
+		if (!warnIfForeignCore()) {
+			joinCore();
+		}
 		return false;
 	}
 	iframely._loaded = true;
@@ -67,15 +71,16 @@ let warnedForeignCore = false;
 //   this major missing a newer method);
 // - or it reports a different major version, whose methods may behave
 //   differently even where the names match.
-function warnIfForeignCore(): void {
-	if (warnedForeignCore) {
-		return;
-	}
+// Returns whether the core is such a one.
+function warnIfForeignCore(): boolean {
 	const missing = CORE_API.filter((name) => typeof iframely[name] !== 'function');
 	const theirs: unknown = iframely.LIB_VERSION;
 	const otherMajor = typeof theirs === 'string' && major(theirs) !== major(LIB_VERSION);
 	if (!missing.length && !otherMajor) {
-		return;
+		return false;
+	}
+	if (warnedForeignCore) {
+		return true;
 	}
 	warnedForeignCore = true;
 	const owner =
@@ -90,6 +95,7 @@ function warnIfForeignCore(): void {
 			`and did not start; ${problem}. Load a single copy: remove the other ` +
 			'<script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.'
 	);
+	return true;
 }
 
 function major(version: string): string {

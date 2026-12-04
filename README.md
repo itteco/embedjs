@@ -101,9 +101,12 @@ parameters, and only at tags on an Iframely domain, on your CDN, on the host of 
 page. What it reads there adds to a config you pre-set and does not replace any of it. That covers a page where the
 cloud copy from API embed codes starts first and a `//cdn.iframe.ly/embed.js?key=...` tag carries the key.
 
-The cloud copy does not read a self-hosted tag on any other host, so a page that loads both gets its key only when
-your copy starts first. Load a single copy there, as the [section above](#omit-cloud-embedjs-from-api-responses)
-describes, or pre-set the config, which applies whichever copy starts first.
+The cloud copy does not read a self-hosted tag on any other host. On a page that loads both, your copy brings its
+settings itself: when it runs second it does not start, but it hands the settings of its own tag to the copy that
+did, for what is not set by then, and with them the host of a `//YOUR_CDN/embed.js` tag as the CDN. Plain links that
+the first copy tried before that, without a key, stay links. To rule that out, load a single copy, as the
+[section above](#omit-cloud-embedjs-from-api-responses) describes, or pre-set the config, which applies whichever
+copy starts first.
 
 You can also pre-set the config before the script loads:
 

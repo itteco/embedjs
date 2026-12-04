@@ -1,0 +1,18 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>a copy without settings, then the tag with the key</title>
+<!-- A page with the script of API embed codes, which has no settings, and a
+     tag of the site's own on its CDN with the key. The first copy starts the
+     library and cannot tell that host from another provider's; the second
+     copy hands over the key and the CDN host of its tag when it runs.
+     The e2e test serves dist/embed.js for the second request. -->
+<script src="http://localhost:8917/dist/embed.js"></script>
+<script src="https://cdn.example.net/embed.js?api_key={{IFRAMELY_API_KEY}}"></script>
+</head>
+<body>
+<h1>two copies of embed.js, the key on the second</h1>
+<div class="iframely-embed"><div class="iframely-responsive">
+<a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-iframely-url></a>
+</div></div>
+</body>
+</html>

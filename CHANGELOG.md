@@ -23,12 +23,18 @@
 
 ### Changed
 
-- The cloud script from API embed codes no longer takes the key from a self-hosted `embed.js?key=...` tag on another
-  host, such as an asset host or a CDN host the page has not configured. A page that loads both copies got its
-  settings from that tag when the cloud copy started first; now it gets them only when the self-hosted copy starts
-  first. Load a single copy (request the codes with `omit_script=1`), or pre-set the config, which applies whichever
-  copy starts first: `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A
-  `//cdn.iframe.ly/embed.js?key=...` tag, or one on the host of the page, is read as before.
+- A copy of the script that runs after another one has started hands over the settings of its own tag. It still does
+  not start, but what its tag has and the page has not set yet is given to the first copy, and so is the host of the
+  tag as the CDN, when the file is at the root of a host (`//YOUR_CDN/embed.js`) and the CDN is still an Iframely
+  domain. A page with the cloud script from API embed codes and a `//YOUR_CDN/embed.js?key=...` tag used to build
+  its iframes on `cdn.iframe.ly` or on `YOUR_CDN` depending on which copy started first; now it is `YOUR_CDN` either
+  way. A page with two tags that have different settings gets those of the second tag added to those of the first.
+- The copy that starts first no longer takes the key from a self-hosted `embed.js?key=...` tag on another host, such
+  as an asset host or a CDN host the page has not configured: see Fixed. The key now arrives when the self-hosted
+  copy runs. Plain links without a key that the first copy tried before that stay links. Load a single copy (request
+  the codes with `omit_script=1`), or pre-set the config, which applies whichever copy starts first:
+  `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A `//cdn.iframe.ly/embed.js?key=...` tag, or one
+  on the host of the page, is read at the start as before.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
   none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a

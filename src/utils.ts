@@ -571,16 +571,7 @@ function readScriptSettings(
 		.concat(ownHost, document.location.host)
 		.map((host) => host.toLowerCase());
 
-	const config = iframely.config;
-	const pageHas = (name: string): boolean => {
-		if (name === 'cdn') {
-			return cdnConfigured;
-		}
-		if (name === 'key' || name === 'api_key') {
-			return config.key !== undefined || config.api_key !== undefined;
-		}
-		return config[name === 'cancel' ? 'cancel_link' : name] !== undefined;
-	};
+	const pageHas = alreadySet(cdnConfigured);
 
 	const scripts = document.querySelectorAll(
 		'script[src*="embed.js"], script[src*="iframely.js"]'
@@ -605,6 +596,66 @@ function readScriptSettings(
 	}
 
 	return {};
+}
+
+// Tells the settings of a script tag that are set already and so are not
+// taken from a tag that only adds to them. The key counts in either
+// spelling, and `cancel` is the old name of `cancel_link`.
+function alreadySet(cdnSet: boolean): (name: string) => boolean {
+	const config = iframely.config;
+	return (name) => {
+		if (name === 'cdn') {
+			return cdnSet;
+		}
+		if (name === 'key' || name === 'api_key') {
+			return config.key !== undefined || config.api_key !== undefined;
+		}
+		return config[name === 'cancel' ? 'cancel_link' : name] !== undefined;
+	};
+}
+
+// What a copy does when another copy has started the core (see bootCore). It
+// does not boot, but the tag that loaded it is the one tag it can trust
+// whatever its host, because this code runs from it. So it hands the core
+// that tag's settings, for what is not set yet, and the tag's host for the
+// CDN when the file sits at the root of one. A page with the cloud script of
+// API embed codes and a tag of its own then ends up with the same key and
+// CDN whichever copy starts first.
+//
+// The CDN counts as not set while it is an Iframely domain: the default, or
+// the host of the cloud script that started the core. The host of the tag
+// is not taken for it when it is an Iframely domain too (the cloud script
+// that runs second leaves the CDN as it is), nor when it is the host of the
+// page: no CDN serves the page itself, and such a page works as long as the
+// other copy starts first.
+export function joinCore(): void {
+	const ownScript = findOwnScript();
+	if (!ownScript) {
+		return;
+	}
+	const src = scriptSrc(ownScript);
+	const isIframelyDomain = (host: string) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
+	const cdnSet = !isIframelyDomain(normalizeCdn(iframely.CDN));
+	const options = scriptSettings(src, alreadySet(cdnSet));
+
+	const m = src.match(iframely.CDN_RE);
+	if (
+		m &&
+		!options.cdn &&
+		!cdnSet &&
+		!isIframelyDomain(m[1]) &&
+		m[1].toLowerCase() !== document.location.host
+	) {
+		options.cdn = m[1];
+	}
+
+	if (Object.keys(options).length > 0) {
+		iframely.configure(options);
+		// Like 'init': the embeds already on the page get the theme.
+		if (options.theme && iframely.config.theme) {
+			iframely.setTheme(iframely.config.theme);
+		}
+	}
 }
 
 function requestSizeOfExistingIframes(domains: string[], root: ParentNode = document): void {

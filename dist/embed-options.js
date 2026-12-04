@@ -498,12 +498,7 @@
 			if (Object.keys(options).length > 0) return options;
 		}
 		const hosts = knownDomains().concat(ownHost, document.location.host).map((host) => host.toLowerCase());
-		const config = iframely.config;
-		const pageHas = (name) => {
-			if (name === "cdn") return cdnConfigured;
-			if (name === "key" || name === "api_key") return config.key !== void 0 || config.api_key !== void 0;
-			return config[name === "cancel" ? "cancel_link" : name] !== void 0;
-		};
+		const pageHas = alreadySet(cdnConfigured);
 		const scripts = document.querySelectorAll("script[src*=\"embed.js\"], script[src*=\"iframely.js\"]");
 		for (const script of scripts) {
 			const src = scriptSrc(script);
@@ -514,6 +509,28 @@
 			}
 		}
 		return {};
+	}
+	function alreadySet(cdnSet) {
+		const config = iframely.config;
+		return (name) => {
+			if (name === "cdn") return cdnSet;
+			if (name === "key" || name === "api_key") return config.key !== void 0 || config.api_key !== void 0;
+			return config[name === "cancel" ? "cancel_link" : name] !== void 0;
+		};
+	}
+	function joinCore() {
+		const ownScript = findOwnScript();
+		if (!ownScript) return;
+		const src = scriptSrc(ownScript);
+		const isIframelyDomain = (host) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
+		const cdnSet = !isIframelyDomain(normalizeCdn(iframely.CDN));
+		const options = scriptSettings(src, alreadySet(cdnSet));
+		const m = src.match(iframely.CDN_RE);
+		if (m && !options.cdn && !cdnSet && !isIframelyDomain(m[1]) && m[1].toLowerCase() !== document.location.host) options.cdn = m[1];
+		if (Object.keys(options).length > 0) {
+			iframely.configure(options);
+			if (options.theme && iframely.config.theme) iframely.setTheme(iframely.config.theme);
+		}
 	}
 	function requestSizeOfExistingIframes(domains, root = document) {
 		root.querySelectorAll(iframeSelector(domains)).forEach((iframe) => {
@@ -1318,7 +1335,7 @@
 	function bootCore() {
 		if (typeof window === "undefined") return false;
 		if (iframely._loaded) {
-			warnIfForeignCore();
+			if (!warnIfForeignCore()) joinCore();
 			return false;
 		}
 		iframely._loaded = true;
@@ -1342,15 +1359,16 @@
 	}
 	var warnedForeignCore = false;
 	function warnIfForeignCore() {
-		if (warnedForeignCore) return;
 		const missing = CORE_API.filter((name) => typeof iframely[name] !== "function");
 		const theirs = iframely.LIB_VERSION;
 		const otherMajor = typeof theirs === "string" && major(theirs) !== major("2.1.0");
-		if (!missing.length && !otherMajor) return;
+		if (!missing.length && !otherMajor) return false;
+		if (warnedForeignCore) return true;
 		warnedForeignCore = true;
 		const owner = typeof theirs === "string" ? "embed.js " + theirs : "an embed.js without LIB_VERSION (1.x)";
 		const problem = missing.length ? "its core lacks " + missing.map((name) => name + "()").join(", ") + ", so calls to them will fail" : "it is a different major version, so its methods may not behave as this version documents";
 		console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} and did not start; ${problem}. Load a single copy: remove the other <script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.`);
+		return true;
 	}
 	function major(version) {
 		return version.split(".")[0];

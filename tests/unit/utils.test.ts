@@ -560,6 +560,121 @@ describe('script tags of other providers', () => {
 	});
 });
 
+// A copy that runs after another one has started the core does not boot. It
+// hands the core the settings and the CDN host of its own tag instead.
+describe('a copy that finds the core started', () => {
+	const defaultCdn = 'cdn.iframe.ly';
+	const cloud = '//cdn.iframe.ly/embed.js';
+
+	beforeEach(() => {
+		iframely.CDN = defaultCdn;
+	});
+
+	// Runs joinCore() as the copy loaded by `ownScript` does.
+	function join(ownScript?: HTMLScriptElement): void {
+		if (ownScript) {
+			Object.defineProperty(document, 'currentScript', {
+				configurable: true,
+				value: ownScript
+			});
+		}
+		try {
+			utils.joinCore();
+		} finally {
+			delete (document as any).currentScript;
+		}
+	}
+
+	it('gives a page the same key and CDN whichever copy starts first', () => {
+		// The cloud copy cannot tell YOUR_CDN from another provider's host and
+		// starts without settings; the copy from that tag brings them.
+		const first = addScript(cloud);
+		const second = addScript('//YOUR_CDN.example/embed.js?key=K&maxwidth=300');
+		init(first);
+		expect(iframely.config).toEqual({});
+		join(second);
+		const cloudFirst = { config: iframely.config, cdn: iframely.CDN };
+		expect(cloudFirst).toEqual({
+			config: { key: 'K', maxwidth: '300' },
+			cdn: 'YOUR_CDN.example'
+		});
+
+		iframely.config = {};
+		iframely.CDN = defaultCdn;
+		init(second);
+		join(first);
+		expect({ config: iframely.config, cdn: iframely.CDN }).toEqual(cloudFirst);
+	});
+
+	it('adds only the settings that are not set', () => {
+		init(addScript(cloud + '?key=A&language=de'));
+		join(
+			addScript(
+				'https://static.example.com/js/embed.js?key=B&api_key=C&language=fr&maxwidth=300'
+			)
+		);
+		expect(iframely.config).toEqual({ key: 'A', language: 'de', maxwidth: '300' });
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('keeps a CDN that is not an Iframely domain', () => {
+		iframely.config = { cdn: 'my.cdn.example' };
+		init(addScript(cloud));
+		join(addScript('//other.example/embed.js?key=K&cdn=x.example'));
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe('my.cdn.example');
+	});
+
+	it('takes ?cdn= of its tag ahead of the host of the tag', () => {
+		init(addScript('https://iframely.net/embed.js'));
+		expect(iframely.CDN).toBe('iframely.net');
+		join(addScript('//YOUR_CDN.example/embed.js?cdn=abc.example'));
+		expect(iframely.CDN).toBe('abc.example');
+	});
+
+	it('leaves the CDN alone when its tag is on an Iframely domain', () => {
+		// The cloud script of API embed codes running second.
+		init(addScript(cloud + '?key=K'));
+		join(addScript('https://iframely.net/embed.js'));
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('does not take the host of the page for the CDN', () => {
+		init(addScript(cloud));
+		join(addScript(document.location.origin + '/embed.js?key=K'));
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('does nothing without a tag of its own (ES module, bundled copy)', () => {
+		init(addScript(cloud));
+		addScript('//YOUR_CDN.example/embed.js?key=K');
+		join();
+		join(addScript('https://site.example/app.js?key=K'));
+		expect(iframely.config).toEqual({});
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('sends a theme it adds to the embeds already on the page', () => {
+		init(addScript(cloud));
+		const setTheme = vi.fn();
+		iframely.setTheme = setTheme;
+		try {
+			join(addScript('https://static.example.com/js/embed.js?theme=dark'));
+			expect(iframely.config).toEqual({ theme: 'dark' });
+			expect(setTheme).toHaveBeenCalledWith('dark');
+
+			// A theme the page has is not sent again.
+			setTheme.mockClear();
+			join(addScript('https://static.example.com/js/embed.js?theme=light'));
+			expect(iframely.config).toEqual({ theme: 'dark' });
+			expect(setTheme).not.toHaveBeenCalled();
+		} finally {
+			delete (iframely as any).setTheme;
+		}
+	});
+});
+
 describe('widget wrappers', () => {
 	function buildWidgetDom(
 		inner = '<iframe src="//cdn.iframe.ly/api/iframe?url=https%3A%2F%2Fx.com"></iframe>'
