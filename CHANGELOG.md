@@ -12,6 +12,14 @@
   URL, and a link that has it is built as an iframe of its own instead of joining an import request. See
   [USAGE.md](USAGE.md#markup-the-script-works-with).
 
+### Changed
+
+- Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
+  `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
+  none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a
+  page with `lazy` on, and `lazy=true` is read like `lazy=1`. Before, a link could turn lazy loading on with `lazy=1`
+  but not off.
+
 ## 2.0.1 (2026-11-25)
 
 A fix for pages that also load another provider's `embed.js`, such as an Instagram or TikTok embed, on top of 2.0.0.

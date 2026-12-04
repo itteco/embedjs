@@ -104,20 +104,48 @@ describe('data-iframely-options', () => {
 		);
 	});
 
-	it('sends the embed to the lazy loader with "lazy": 1', () => {
-		// The lazy loader is handed the iframe through a `load` event; an embed that is not
-		// lazy gets its address at once and no such event.
-		const lazyIframes: Element[] = [];
+	// The lazy loader is handed the iframe through a `load` event; an embed that is not
+	// lazy gets its address at once and no such event. Returns the addresses of the links
+	// built and how many of them went to the lazy loader.
+	function unfurlCountingLazy(...anchors: HTMLAnchorElement[]): { src: string[]; lazy: number } {
+		let lazy = 0;
 		const stop = iframely.on('load', (target) => {
 			if (target instanceof HTMLIFrameElement) {
-				lazyIframes.push(target);
+				lazy++;
 			}
 		});
-		unfurl(anchor());
-		expect(lazyIframes).toHaveLength(0);
-		expect(unfurl(anchor({ lazy: 1 }))).toContain('&lazy=1');
-		expect(lazyIframes).toHaveLength(1);
+		const src = anchors.map(unfurl);
 		stop();
+		return { src, lazy };
+	}
+
+	it('sends the embed to the lazy loader with "lazy": 1', () => {
+		expect(unfurlCountingLazy(anchor()).lazy).toBe(0);
+		const built = unfurlCountingLazy(anchor({ lazy: 1 }));
+		expect(built.src[0]).toContain('&lazy=1');
+		expect(built.lazy).toBe(1);
+		expect(unfurlCountingLazy(anchor({ lazy: true }), anchor({ lazy: 'true' })).lazy).toBe(2);
+	});
+
+	it('keeps the embed from the lazy loader of a lazy page with "lazy": 0', () => {
+		iframely.config = { key: 'k', lazy: true };
+		expect(unfurlCountingLazy(anchor()).lazy).toBe(1);
+		const built = unfurlCountingLazy(
+			anchor({ lazy: 0 }),
+			anchor({ lazy: false }),
+			anchor({ lazy: 'false' })
+		);
+		expect(built.src[0]).toContain('&lazy=0');
+		expect(built.src[0]).not.toContain('lazy=1');
+		expect(built.lazy).toBe(0);
+	});
+
+	it('follows `lazy` of a full data-iframely-url, which the options do not replace', () => {
+		iframely.config = { key: 'k', lazy: true };
+		const full = '//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&key=own';
+		expect(unfurlCountingLazy(anchor(undefined, full)).lazy).toBe(1);
+		expect(unfurlCountingLazy(anchor(undefined, full + '&lazy=0')).lazy).toBe(0);
+		expect(unfurlCountingLazy(anchor({ lazy: 0 }, full + '&lazy=1')).lazy).toBe(1);
 	});
 
 	it('adds the options to a full data-iframely-url too, without repeating what it has', () => {

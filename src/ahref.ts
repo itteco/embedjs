@@ -93,11 +93,15 @@ function unfurl(el: HTMLAnchorElement): void {
 			iframe.setAttribute('data-img', el.getAttribute('data-img')!);
 		}
 
+		// `lazy` in the address is the embed's own: it comes from the options
+		// of the link or from its data-iframely-url, ahead of the page's
+		// setting, and can turn lazy loading on or off for this embed. An
+		// address without it follows the page.
+		const lazy = utils.parseQueryString(src, ['lazy']).lazy;
 		const isLazy =
 			el.hasAttribute('data-lazy') ||
 			el.hasAttribute('data-img') ||
-			/&lazy=1/.test(src) ||
-			iframely.config.lazy;
+			(lazy ? lazy !== '0' && lazy !== 'false' : iframely.config.lazy);
 
 		// support restoring failed links by its text
 		const text = el.textContent;

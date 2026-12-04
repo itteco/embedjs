@@ -401,10 +401,13 @@ function renewDefaultStyles() {
 }
 function addQueryString(href, options) {
 	const params = [];
+	const query = href.indexOf("?");
+	const present = (query === -1 ? "" : href.slice(query + 1)).split("&").filter((pair) => pair.indexOf("=") > -1).map((pair) => pair.slice(0, pair.indexOf("=")));
+	const has = (key) => present.indexOf(key) > -1 || key === "key" && present.indexOf("api_key") > -1;
 	Object.keys(options).forEach((key) => {
 		let value = options[key];
 		if (Array.isArray(value)) value.forEach((item) => params.push(key + "=" + encodeURIComponent(item)));
-		else if (typeof value !== "undefined" && href.indexOf(key + "=") === -1) {
+		else if (typeof value !== "undefined" && !has(key)) {
 			if (typeof value === "boolean" && key.charAt(0) !== "_") value = value ? 1 : 0;
 			params.push(key + "=" + encodeURIComponent(value));
 		}
@@ -921,7 +924,8 @@ function unfurl(el) {
 		iframe.setAttribute("allowfullscreen", "");
 		iframe.setAttribute("allow", "autoplay *; encrypted-media *; ch-prefers-color-scheme *");
 		if (el.hasAttribute("data-img")) iframe.setAttribute("data-img", el.getAttribute("data-img"));
-		const isLazy = el.hasAttribute("data-lazy") || el.hasAttribute("data-img") || /&lazy=1/.test(src) || iframely.config.lazy;
+		const lazy = parseQueryString(src, ["lazy"]).lazy;
+		const isLazy = el.hasAttribute("data-lazy") || el.hasAttribute("data-img") || (lazy ? lazy !== "0" && lazy !== "false" : iframely.config.lazy);
 		const text = el.textContent;
 		if (text && text !== "") iframe.textContent = text;
 		let wrapper = getIframeWrapper(el, true);
