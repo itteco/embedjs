@@ -36,6 +36,11 @@
   the codes with `omit_script=1`), or pre-set the config, which applies whichever copy starts first:
   `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A `//cdn.iframe.ly/embed.js?key=...` tag, or one
   on the host of the page, is read at the start as before.
+- A copy that finds the page already run by an earlier minor release of 2.x says so in the console, once. Such a
+  copy has every method, so nothing was reported before, and the page ran without the features of the later release:
+  a 2.0 copy that starts first does not read `data-iframely-options`. The warning starts with
+  `[iframely] embed.js ... found window.iframely already initialised`, like the one for a 1.x copy. Copies that
+  differ only in the patch number stay silent.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
   none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a

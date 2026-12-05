@@ -108,6 +108,44 @@ describe('a core booted by another copy', () => {
 		expect(warn).not.toHaveBeenCalled();
 	});
 
+	// A core of an earlier minor release has every method and none of the
+	// later features. The version of this copy is pinned, so the test does not
+	// depend on the release being built.
+	describe('of an earlier release of the same major', () => {
+		beforeEach(() => {
+			vi.doMock('../../src/constants', async (importOriginal) => ({
+				...(await importOriginal<object>()),
+				LIB_VERSION: '2.3.1'
+			}));
+		});
+
+		afterEach(() => {
+			vi.doUnmock('../../src/constants');
+		});
+
+		it('warns once when its minor version is lower, and still does not boot', async () => {
+			const warn = await importWith({ ...completeCore(), LIB_VERSION: '2.2.9' });
+			expect(warn).toHaveBeenCalledTimes(1);
+			const message = warn.mock.calls[0][0];
+			expect(message).toContain('embed.js 2.3.1 found window.iframely already initialised');
+			expect(message).toContain('by embed.js 2.2.9 and did not start');
+			expect(message).toContain('omit_script=1');
+			expect((window as any).iframely.LIB_VERSION).toBe('2.2.9');
+
+			await import('../../src/index-options');
+			expect(warn).toHaveBeenCalledTimes(1);
+		});
+
+		it('stays silent for the same minor version, whatever the patch, and for a later one', async () => {
+			for (const theirs of ['2.3.0', '2.3.1', '2.3.7', '2.4.0', '2.10.0', '2']) {
+				vi.resetModules();
+				const warn = await importWith({ ...completeCore(), LIB_VERSION: theirs });
+				expect(warn, theirs).not.toHaveBeenCalled();
+				vi.restoreAllMocks();
+			}
+		});
+	});
+
 	// The copy does not boot, but the tag that loaded it has the page's
 	// settings; see joinCore() in utils.ts.
 	describe('and the settings of its own tag', () => {

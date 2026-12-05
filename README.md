@@ -75,8 +75,10 @@ The HTML embed codes you get from Iframely APIs include the cloud copy of embed.
 `<script src="https://iframely.net/embed.js">`). If you self-host embed.js, remove that `<script>` tag: make your API calls
 with the [&omit_script=1](https://iframely.com/docs/omit-script) query string.
 
-If an older copy loads first (the 1.x cloud script, or a 2.x release missing newer methods), your copy logs a console
-warning that starts with `[iframely] embed.js ... found window.iframely already initialised` and does not start.
+If an older copy loads first (the 1.x cloud script, or an earlier 2.x release), your copy logs a console warning that
+starts with `[iframely] embed.js ... found window.iframely already initialised` and does not start. With an earlier
+2.x release the page keeps working, but without what later releases added: a 2.0 copy does not read
+`data-iframely-options`. Copies that differ only in the patch number share the page without a warning.
 
 ## Using embed.js without API calls
 

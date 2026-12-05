@@ -1327,7 +1327,10 @@ function boot() {
 function bootCore() {
 	if (typeof window === "undefined") return false;
 	if (iframely._loaded) {
-		if (!warnIfForeignCore()) joinCore();
+		if (!warnIfForeignCore()) {
+			warnIfOlderCore();
+			joinCore();
+		}
 		return false;
 	}
 	iframely._loaded = true;
@@ -1359,11 +1362,22 @@ function warnIfForeignCore() {
 	warnedForeignCore = true;
 	const owner = typeof theirs === "string" ? "embed.js " + theirs : "an embed.js without LIB_VERSION (1.x)";
 	const problem = missing.length ? "its core lacks " + missing.map((name) => name + "()").join(", ") + ", so calls to them will fail" : "it is a different major version, so its methods may not behave as this version documents";
-	console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} and did not start; ${problem}. Load a single copy: remove the other <script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.`);
+	console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} and did not start; ${problem}. ${SINGLE_COPY}`);
 	return true;
+}
+var SINGLE_COPY = "Load a single copy: remove the other <script src=\".../embed.js\"> (request API embed codes with omit_script=1) or load this one first.";
+var warnedOlderCore = false;
+function warnIfOlderCore() {
+	const theirs = iframely.LIB_VERSION;
+	if (warnedOlderCore || typeof theirs !== "string" || !(minor(theirs) < minor("2.1.0"))) return;
+	warnedOlderCore = true;
+	console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by embed.js ${theirs} and did not start; the page runs ${theirs}, without what later releases added (see CHANGELOG.md). ${SINGLE_COPY}`);
 }
 function major(version) {
 	return version.split(".")[0];
+}
+function minor(version) {
+	return Number(version.split(".")[1]);
 }
 // src/server-stub.ts
 function applyServerStub() {

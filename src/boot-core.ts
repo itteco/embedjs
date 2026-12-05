@@ -31,6 +31,7 @@ export function bootCore(): boolean {
 		// A core this copy can rely on gets the settings of this copy's tag.
 		// A foreign one is left alone: a 1.x core reads every tag by itself.
 		if (!warnIfForeignCore()) {
+			warnIfOlderCore();
 			joinCore();
 		}
 		return false;
@@ -92,12 +93,40 @@ function warnIfForeignCore(): boolean {
 		: 'it is a different major version, so its methods may not behave as this version documents';
 	console.warn(
 		`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} ` +
-			`and did not start; ${problem}. Load a single copy: remove the other ` +
-			'<script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.'
+			`and did not start; ${problem}. ${SINGLE_COPY}`
 	);
 	return true;
 }
 
+const SINGLE_COPY =
+	'Load a single copy: remove the other <script src=".../embed.js"> ' +
+	'(request API embed codes with omit_script=1) or load this one first.';
+
+let warnedOlderCore = false;
+
+// A core of this major from an earlier minor release has every method this
+// copy looks for, so it passes the check above, and yet it runs the page
+// without what the later releases added: a 2.0 core does not read
+// data-iframely-options. Said once. Patch releases add no features, so a
+// difference in the patch number alone is not reported.
+function warnIfOlderCore(): void {
+	const theirs: unknown = iframely.LIB_VERSION;
+	if (warnedOlderCore || typeof theirs !== 'string' || !(minor(theirs) < minor(LIB_VERSION))) {
+		return;
+	}
+	warnedOlderCore = true;
+	console.warn(
+		`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by embed.js ${theirs} ` +
+			`and did not start; the page runs ${theirs}, without what later releases added ` +
+			`(see CHANGELOG.md). ${SINGLE_COPY}`
+	);
+}
+
 function major(version: string): string {
 	return version.split('.')[0];
+}
+
+// NaN for a version without a minor number, which compares as not older.
+function minor(version: string): number {
+	return Number(version.split('.')[1]);
 }
