@@ -79,6 +79,19 @@ the other settings of the page still apply. The page's key, the CDN host and the
 with options is always built as an iframe of its own, also when the other links of the page go into one import
 request. The attribute holds no key, so it is safe to keep in stored content.
 
+The value is JSON, so its names and strings are in double quotes. In HTML you write by hand, put the attribute in
+single quotes as above, or write the inner quotes as `&quot;`. A template engine, `setAttribute()` or a framework
+does the escaping for you. An attribute that is not a JSON object is ignored, with a warning in the console. The
+`query` object of the [options form](#4-options-form-url-options) has the right shape, so the options a user picked
+there can be stored as `JSON.stringify(query)`:
+
+```js
+iframely.on('options-changed', function (id, container, query) {
+    // `link` is the <a> of the embed this form belongs to.
+    link.setAttribute('data-iframely-options', JSON.stringify(query));
+});
+```
+
 An embed with a `theme` in its options keeps that theme when `iframely.setTheme(theme)` changes the theme of the page.
 To change it later, name its iframe: `iframely.setTheme(theme, iframe)`.
 
