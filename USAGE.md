@@ -137,11 +137,12 @@ module, and a pre-set `autorun: false` turns it off for the script tag and, like
 stays off.
 
 Sharing works only when the copy that initialises `window.iframely` first provides everything the later one needs.
-If a pre-2.0 `embed.js` (such as the cloud copy that API embed codes include) or an older 2.x release gets there
-first, the module does not start, and the methods that copy lacks (`unload()` and `configure()` for 1.x) are missing.
-The console then shows an `[iframely]` warning naming both copies and the missing methods; it also warns when the
-first copy is a different major version. Load a single copy: request API codes with `omit_script=1` or remove the
-other script tag.
+If a pre-2.0 `embed.js` gets there first, the module does not start, and the methods that copy lacks (`unload()` and
+`configure()` for 1.x) are missing. If an earlier 2.x release gets there first, such as a cloud copy that is behind
+your package, the module does not start either: the page works, but without what later releases added. The console
+then shows one `[iframely]` warning that names both copies and the problem: the missing methods, a different major
+version, or an earlier release. Load a single copy: request API codes with `omit_script=1` or remove the other
+script tag.
 
 ## 3. Server-side rendering
 

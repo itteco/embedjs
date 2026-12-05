@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORE_API, LIB_VERSION, createConstants } from '../../src/constants';
 
@@ -70,11 +71,14 @@ describe('a core booted by another copy', () => {
 		const warn = await importWith({ load, extendOptions });
 		expect(warn).toHaveBeenCalledTimes(1);
 		const message = warn.mock.calls[0][0];
-		expect(message).toContain('without LIB_VERSION');
+		expect(message).toContain(
+			`embed.js ${LIB_VERSION} found window.iframely already initialised`
+		);
+		expect(message).toContain('by embed.js 1.x and did not start');
 		expect(message).toContain('unload()');
 		expect(message).toContain('configure()');
 		expect(message).not.toContain('extendOptions()');
-		expect(message).toContain('omit_script=1');
+		expect(message).toContain('Load a single copy: https://github.com/itteco/embedjs#');
 		// The 1.x object keeps its own methods and gets none of ours.
 		expect((window as any).iframely.load).toBe(load);
 		expect((window as any).iframely.unload).toBeUndefined();
@@ -87,8 +91,28 @@ describe('a core booted by another copy', () => {
 		const { unload: _unload, ...older } = completeCore();
 		const warn = await importWith({ ...older, LIB_VERSION: withMajor(ourMajor) + '-older' });
 		expect(warn).toHaveBeenCalledTimes(1);
-		expect(warn.mock.calls[0][0]).toContain('lacks unload(),');
+		expect(warn.mock.calls[0][0]).toContain('that copy lacks unload().');
 		expect(warn.mock.calls[0][0]).not.toContain('configure()');
+	});
+
+	// The warning leaves the ways out to the README, so the section it names
+	// has to be there under the same heading.
+	it('links to a section of the README', async () => {
+		const warn = await importWith({ load: () => {} });
+		const anchor = /#([\w-]+)$/.exec(warn.mock.calls[0][0])![1];
+		// A heading as GitHub turns it into an anchor.
+		const anchors = readFileSync('README.md', 'utf8')
+			.split(/\r?\n/)
+			.filter((line) => line.startsWith('## '))
+			.map((line) =>
+				line
+					.slice(3)
+					.trim()
+					.toLowerCase()
+					.replace(/[^\w\- ]/g, '')
+					.replace(/ /g, '-')
+			);
+		expect(anchors).toContain(anchor);
 	});
 
 	it('names both versions when another major owns the singleton, even with every method present', async () => {
@@ -129,7 +153,8 @@ describe('a core booted by another copy', () => {
 			const message = warn.mock.calls[0][0];
 			expect(message).toContain('embed.js 2.3.1 found window.iframely already initialised');
 			expect(message).toContain('by embed.js 2.2.9 and did not start');
-			expect(message).toContain('omit_script=1');
+			expect(message).toContain('the page runs without what later releases added');
+			expect(message).toContain('Load a single copy: https://github.com/itteco/embedjs#');
 			expect((window as any).iframely.LIB_VERSION).toBe('2.2.9');
 
 			await import('../../src/index-options');

@@ -38,9 +38,12 @@
   on the host of the page, is read at the start as before.
 - A copy that finds the page already run by an earlier minor release of 2.x says so in the console, once. Such a
   copy has every method, so nothing was reported before, and the page ran without the features of the later release:
-  a 2.0 copy that starts first does not read `data-iframely-options`. The warning starts with
-  `[iframely] embed.js ... found window.iframely already initialised`, like the one for a 1.x copy. Copies that
-  differ only in the patch number stay silent.
+  a 2.0 copy that starts first does not read `data-iframely-options`. It is the warning a 1.x copy gets, with a
+  reason of its own. Copies that differ only in the patch number stay silent.
+- That warning, about another copy that started first, is shorter. It still starts with
+  `[iframely] embed.js ... found window.iframely already initialised` and names both copies and the problem: the
+  missing methods, a different major version, or an earlier release. In place of the advice it spelled out, it ends
+  with a link to the [README section](README.md#omit-cloud-embedjs-from-api-responses) on loading a single copy.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
   none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a
