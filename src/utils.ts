@@ -404,7 +404,9 @@ export function addQueryString(href: string, options: Record<string, any>): stri
 
 // What an embed's own options cannot set: the page's key, the host of the
 // iframe (`CDN` is how getEndpoint is told it) and what the library sets.
-const RESERVED_EMBED_OPTIONS = ['url', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
+// `uri` and `ids` are how the library names the page of an embed to the import
+// endpoint, so they are not left for a link to set either.
+const RESERVED_EMBED_OPTIONS = ['url', 'uri', 'ids', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
 
 // The URL options of one embed, from the `data-iframely-options` attribute of
 // its link: a JSON object of strings, numbers and booleans, such as

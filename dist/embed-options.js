@@ -423,6 +423,8 @@
 	}
 	var RESERVED_EMBED_OPTIONS = [
 		"url",
+		"uri",
+		"ids",
 		"v",
 		"app",
 		"key",

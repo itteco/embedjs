@@ -164,6 +164,8 @@ describe('data-iframely-options', () => {
 		const src = unfurl(
 			anchor({
 				url: 'https://evil.example/',
+				uri: 'https://evil.example/',
+				ids: 'abc',
 				key: 'other',
 				api_key: 'other',
 				cdn: 'evil.example',
