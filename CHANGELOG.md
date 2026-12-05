@@ -9,8 +9,9 @@
   They go into the address of that embed's iframe, where an option replaces the same setting of the page and the
   other settings of the page still apply. Before, options could only be set for the whole page, or by writing the
   full iframe address with the key into `data-iframely-url`. The attribute cannot set the key, the CDN host or the
-  URL, and a link that has it is built as an iframe of its own instead of joining an import request. See
-  [USAGE.md](USAGE.md#markup-the-script-works-with).
+  URL, and a link that has it is built as an iframe of its own instead of joining an import request. A `theme` set
+  this way stays with the embed when `iframely.setTheme(theme)` changes the theme of the page;
+  `iframely.setTheme(theme, iframe)` still changes it. See [USAGE.md](USAGE.md#markup-the-script-works-with).
 
 ### Fixed
 

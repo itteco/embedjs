@@ -189,6 +189,11 @@ export interface Iframely {
     extendOptions(options: IframelyConfig | undefined): void;
     getElementComputedStyle(el: Element, style: string): string | undefined;
     findIframe(options: FindIframeOptions): HTMLIFrameElement | undefined;
+    /**
+     * Sets the theme of the page, or of the embeds in `container`. An embed with
+     * a `theme` in its own data-iframely-options keeps it, unless `container` is
+     * its iframe.
+     */
     setTheme(theme?: string, container?: Element): void;
     addEventListener(elem: EventTarget, type: string, handler: (e: any) => void): void;
     isTouch(): boolean;

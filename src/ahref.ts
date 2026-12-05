@@ -93,6 +93,16 @@ function unfurl(el: HTMLAnchorElement): void {
 			iframe.setAttribute('data-img', el.getAttribute('data-img')!);
 		}
 
+		// A theme from the link's options is the embed's own for as long as the
+		// iframe lives: setTheme() for the page does not replace it. A theme in
+		// a full data-iframely-url is not, and the options do not replace that one.
+		if (
+			embedOptions.theme !== undefined &&
+			!('theme' in utils.parseQueryString(dataIframelyUrl || '', ['theme']))
+		) {
+			utils.keepOwnTheme(iframe);
+		}
+
 		// `lazy` in the address is the embed's own: it comes from the options
 		// of the link or from its data-iframely-url, ahead of the page's
 		// setting, and can turn lazy loading on or off for this embed. An

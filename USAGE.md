@@ -79,6 +79,9 @@ the other settings of the page still apply. The page's key, the CDN host and the
 with options is always built as an iframe of its own, also when the other links of the page go into one import
 request. The attribute holds no key, so it is safe to keep in stored content.
 
+An embed with a `theme` in its options keeps that theme when `iframely.setTheme(theme)` changes the theme of the page.
+To change it later, name its iframe: `iframely.setTheme(theme, iframe)`.
+
 ## 2. ES module in a browser app
 
 ```js
@@ -264,7 +267,7 @@ or edit the template literals in `src/options/renderer.ts` and rebuild.
 | `iframely.load(container)` | The same, inside one element (or shadow root) only. In import mode, the container's links are batched into one request. |
 | `iframely.load(anchor)` / `iframely.load(container, url)` | Unfurl one link, or append a new link to a container and unfurl it. |
 | `iframely.unload(container?)` | Remove built widgets and release their observers and timers. |
-| `iframely.setTheme(theme, container?)` | Switch live iframes to `auto`, `light` or `dark`. |
+| `iframely.setTheme(theme, container?)` | Switch live iframes to `auto`, `light` or `dark`. An embed with a `theme` of its own in `data-iframely-options` keeps it, unless `container` is its iframe. |
 | `iframely.on(event, cb)` | Subscribe to library events. Returns a function that removes the subscription. |
 | `iframely.off(event, cb)` | Remove every subscription of `cb` to the event. |
 | `iframely.buildOptionsForm(id, el, options, translator?)` | Render a URL options form (options bundle only). |

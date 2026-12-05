@@ -454,6 +454,18 @@ export function getEmbedOptions(el: Element): Record<string, ConfigValue> {
 	return options;
 }
 
+// The iframes whose link set `theme` in its own options. A theme given to the
+// page or to a container passes them by: see setTheme() in theme.ts.
+const ownTheme = new WeakSet<Element>();
+
+export function keepOwnTheme(iframe: Element): void {
+	ownTheme.add(iframe);
+}
+
+export function hasOwnTheme(iframe: Element): boolean {
+	return ownTheme.has(iframe);
+}
+
 export function getEndpoint(
 	src: string,
 	options?: Record<string, any>,

@@ -6,6 +6,7 @@ import { boot as bootUtils } from '../../src/utils';
 import { boot as bootImport } from '../../src/import';
 import { boot as bootAhref } from '../../src/ahref';
 import { boot as bootLazyIframe } from '../../src/lazy-iframe';
+import { boot as bootTheme } from '../../src/theme';
 
 // data-iframely-options on a link: the URL options of that one embed.
 beforeAll(() => {
@@ -15,6 +16,7 @@ beforeAll(() => {
 	bootImport();
 	bootAhref();
 	bootLazyIframe();
+	bootTheme();
 });
 
 beforeEach(() => {
@@ -92,6 +94,43 @@ describe('data-iframely-options', () => {
 				ENCODED +
 				'&v=1&app=1&theme=dark&_showcaption=false&media=0&key=k&language=de'
 		);
+	});
+
+	// Builds the embed of a link and returns its iframe with a spy on the messages sent to it.
+	function built(a: HTMLAnchorElement) {
+		const container = a.closest('.iframely-embed')!;
+		iframely.load(a);
+		const iframe = container.querySelector('iframe')!;
+		return { iframe, posted: vi.spyOn(iframe.contentWindow!, 'postMessage') };
+	}
+
+	it('keeps its own theme when the theme of the page or of a container is set', () => {
+		const own = built(anchor({ theme: 'dark' }));
+		const plain = built(anchor());
+
+		iframely.setTheme('light');
+		iframely.setTheme('light', document.body);
+		expect(plain.posted).toHaveBeenCalledTimes(2);
+		expect(own.posted).not.toHaveBeenCalled();
+
+		// The next embeds follow the page. The one with a theme changes only when
+		// its own iframe is given.
+		expect(unfurl(anchor())).toContain('&theme=light');
+		iframely.setTheme('light', own.iframe);
+		expect(JSON.parse(own.posted.mock.calls[0][0] as string)).toMatchObject({
+			method: 'setTheme',
+			data: 'light'
+		});
+	});
+
+	it('follows the theme of the page with a theme in a full data-iframely-url', () => {
+		const full = '//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&key=own&theme=dark';
+		const fromAddress = built(anchor(undefined, full));
+		const both = built(anchor({ theme: 'auto' }, full));
+
+		iframely.setTheme('light');
+		expect(fromAddress.posted).toHaveBeenCalledTimes(1);
+		expect(both.posted).toHaveBeenCalledTimes(1);
 	});
 
 	it('keeps a setting of the page whose name ends an option of the embed', () => {

@@ -446,6 +446,13 @@ function getEmbedOptions(el) {
 	});
 	return options;
 }
+var ownTheme = /* @__PURE__ */ new WeakSet();
+function keepOwnTheme(iframe) {
+	ownTheme.add(iframe);
+}
+function hasOwnTheme(iframe) {
+	return ownTheme.has(iframe);
+}
 function getEndpoint(src, options, config_params) {
 	let endpoint = src;
 	if (!ABSOLUTE_URL_RE.test(src)) {
@@ -645,7 +652,7 @@ function setThemeInIframe(iframe, theme) {
 }
 function setThemeInAllIframes(parent, theme) {
 	const iframes = parent.getElementsByTagName("iframe");
-	for (let i = 0; i < iframes.length; i++) setThemeInIframe(iframes[i], theme);
+	for (let i = 0; i < iframes.length; i++) if (!hasOwnTheme(iframes[i])) setThemeInIframe(iframes[i], theme);
 }
 function boot$9() {
 	iframely.setTheme = (theme, container) => {
@@ -964,6 +971,7 @@ function unfurl(el) {
 		iframe.setAttribute("allowfullscreen", "");
 		iframe.setAttribute("allow", "autoplay *; encrypted-media *; ch-prefers-color-scheme *");
 		if (el.hasAttribute("data-img")) iframe.setAttribute("data-img", el.getAttribute("data-img"));
+		if (embedOptions.theme !== void 0 && !("theme" in parseQueryString(dataIframelyUrl || "", ["theme"]))) keepOwnTheme(iframe);
 		const lazy = parseQueryString(src, ["lazy"]).lazy;
 		const isLazy = el.hasAttribute("data-lazy") || el.hasAttribute("data-img") || (lazy ? lazy !== "0" && lazy !== "false" : iframely.config.lazy);
 		const text = el.textContent;

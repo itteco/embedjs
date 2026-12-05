@@ -216,6 +216,11 @@ export interface Iframely {
 	findIframe(options: FindIframeOptions): HTMLIFrameElement | undefined;
 
 	// theme.ts
+	/**
+	 * Sets the theme of the page, or of the embeds in `container`. An embed with
+	 * a `theme` in its own data-iframely-options keeps it, unless `container` is
+	 * its iframe.
+	 */
 	setTheme(theme?: string, container?: Element): void;
 
 	// import.ts
