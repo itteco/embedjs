@@ -199,6 +199,26 @@ describe('data-iframely-options', () => {
 		warn.mockRestore();
 	});
 
+	it('warns once about a link that the import loader passes on to the usual build', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		// Two links make an import. The loader reads the attribute of each, and
+		// hands a link of another host back to the usual build, which reads it again.
+		const full = '//cdn.iframe.ly/api/iframe?url=' + ENCODED + '&key=own';
+		anchor(undefined, full);
+		const broken = anchor('{', '//other.example/api/iframe?url=' + ENCODED + '&key=own');
+		const container = broken.closest('.iframely-embed')!;
+		const append = vi.spyOn(document.head, 'appendChild').mockImplementation((node) => node);
+		iframely.trigger('load');
+		append.mockRestore();
+
+		expect(container.querySelector('iframe')!.getAttribute('src')).toContain(
+			'//other.example/'
+		);
+		const reports = warn.mock.calls.filter((call) => call[1] === broken);
+		expect(reports).toHaveLength(1);
+		warn.mockRestore();
+	});
+
 	it('keeps a link with options out of an import request', () => {
 		anchor(undefined, '', 'https://a.example/1');
 		const own = anchor({ _start: 30 }, '', 'https://b.example/2');

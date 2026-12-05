@@ -408,6 +408,9 @@ export function addQueryString(href: string, options: Record<string, any>): stri
 // endpoint, so they are not left for a link to set either.
 const RESERVED_EMBED_OPTIONS = ['url', 'uri', 'ids', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
 
+// The links already reported for an attribute that cannot be read.
+const warnedEmbedOptions = new WeakSet<Element>();
+
 // The URL options of one embed, from the `data-iframely-options` attribute of
 // its link: a JSON object of strings, numbers and booleans, such as
 // {"_start": 30, "theme": "dark"}. The attribute comes with stored content, so
@@ -427,7 +430,15 @@ export function getEmbedOptions(el: Element): Record<string, ConfigValue> {
 		// Reported below.
 	}
 	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-		console.warn('Iframely cannot read "data-iframely-options": expected a JSON object in', el);
+		// Once for a link: the import loader reads the attribute before the
+		// link is built, and a link that stays on the page is read again.
+		if (!warnedEmbedOptions.has(el)) {
+			warnedEmbedOptions.add(el);
+			console.warn(
+				'Iframely cannot read "data-iframely-options": expected a JSON object in',
+				el
+			);
+		}
 		return options;
 	}
 

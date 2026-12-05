@@ -432,6 +432,7 @@
 		"cdn",
 		"CDN"
 	];
+	var warnedEmbedOptions = /* @__PURE__ */ new WeakSet();
 	function getEmbedOptions(el) {
 		const options = {};
 		const json = el.getAttribute("data-iframely-options");
@@ -441,7 +442,10 @@
 			parsed = JSON.parse(json);
 		} catch {}
 		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-			console.warn("Iframely cannot read \"data-iframely-options\": expected a JSON object in", el);
+			if (!warnedEmbedOptions.has(el)) {
+				warnedEmbedOptions.add(el);
+				console.warn("Iframely cannot read \"data-iframely-options\": expected a JSON object in", el);
+			}
 			return options;
 		}
 		Object.entries(parsed).forEach(([key, value]) => {
