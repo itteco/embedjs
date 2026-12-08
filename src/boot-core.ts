@@ -100,7 +100,8 @@ function checkCore(): boolean {
 				: 'the page runs without what later releases added';
 		console.warn(
 			`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by embed.js ` +
-				`${known ? theirs : '1.x'} and did not start; ${problem}. Load a single copy: ${SINGLE_COPY}`
+				`${known ? theirs : '1.x'} and did not start; ${problem}. ` +
+				`Load a single copy (omit_script=1): ${SINGLE_COPY}`
 		);
 	}
 	return foreign;

@@ -43,7 +43,8 @@
 - That warning, about another copy that started first, is shorter. It still starts with
   `[iframely] embed.js ... found window.iframely already initialised` and names both copies and the problem: the
   missing methods, a different major version, or an earlier release. In place of the advice it spelled out, it ends
-  with a link to the [README section](README.md#omit-cloud-embedjs-from-api-responses) on loading a single copy.
+  with `Load a single copy (omit_script=1):` and a link to the
+  [README section](README.md#omit-cloud-embedjs-from-api-responses) on loading a single copy.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
   none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a

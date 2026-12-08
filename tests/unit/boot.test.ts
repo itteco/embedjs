@@ -78,7 +78,9 @@ describe('a core booted by another copy', () => {
 		expect(message).toContain('unload()');
 		expect(message).toContain('configure()');
 		expect(message).not.toContain('extendOptions()');
-		expect(message).toContain('Load a single copy: https://github.com/itteco/embedjs#');
+		expect(message).toContain(
+			'Load a single copy (omit_script=1): https://github.com/itteco/embedjs#'
+		);
 		// The 1.x object keeps its own methods and gets none of ours.
 		expect((window as any).iframely.load).toBe(load);
 		expect((window as any).iframely.unload).toBeUndefined();
@@ -154,7 +156,9 @@ describe('a core booted by another copy', () => {
 			expect(message).toContain('embed.js 2.3.1 found window.iframely already initialised');
 			expect(message).toContain('by embed.js 2.2.9 and did not start');
 			expect(message).toContain('the page runs without what later releases added');
-			expect(message).toContain('Load a single copy: https://github.com/itteco/embedjs#');
+			expect(message).toContain(
+				'Load a single copy (omit_script=1): https://github.com/itteco/embedjs#'
+			);
 			expect((window as any).iframely.LIB_VERSION).toBe('2.2.9');
 
 			await import('../../src/index-options');
