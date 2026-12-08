@@ -523,6 +523,27 @@ function findOwnScript(): Element | null {
 	return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 }
 
+// The tags that can be a copy of the library; SCRIPT_RE tells which are.
+const SCRIPT_TAGS = 'script[src*="embed.js"], script[src*="iframely.js"]';
+
+// The host of an embed.js / iframely.js tag on the page with a key in its
+// query string, for a page that has no key: the copy that runs the page did
+// not read it. It reads another tag only when its own has no settings, and
+// only from a host it can trust (see readScriptSettings); the copy of that
+// tag hands the key over when it runs (joinCore), which can be too late for
+// the links on the page. '' when there is no such tag.
+export function unreadKeyHost(): string {
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
+		const src = scriptSrc(script);
+		const host = scriptHost(src);
+		const query = parseQueryString(src, ['key', 'api_key']);
+		if (host && iframely.SCRIPT_RE.test(src) && (query.key || query.api_key)) {
+			return host;
+		}
+	}
+	return '';
+}
+
 // The host of a full script URL, in lower case; '' when it has none (file:).
 function scriptHost(src: string): string {
 	const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
@@ -598,11 +619,7 @@ function readScriptSettings(
 
 	const pageHas = alreadySet(cdnConfigured);
 
-	const scripts = document.querySelectorAll(
-		'script[src*="embed.js"], script[src*="iframely.js"]'
-	);
-
-	for (const script of scripts) {
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
 		const src = scriptSrc(script);
 		const host = scriptHost(src);
 

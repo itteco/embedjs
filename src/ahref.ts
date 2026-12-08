@@ -38,6 +38,11 @@ export function boot(): void {
 	});
 }
 
+// Where the warning about a key that was not read sends the reader: the
+// section says where the script takes its settings from on a page with two
+// copies.
+const KEY_HELP = 'https://github.com/itteco/embedjs#using-embedjs-without-api-calls';
+
 function unfurl(el: HTMLAnchorElement): void {
 	if (!el.getAttribute('data-iframely-url') && !el.getAttribute('href')) {
 		return; // isn't valid
@@ -76,8 +81,14 @@ function unfurl(el: HTMLAnchorElement): void {
 			iframely.SUPPORTED_QUERY_STRING
 		);
 	} else {
+		// A tag on the page may have the key, on a copy that has not run yet.
+		const host = utils.unreadKeyHost();
 		console.warn(
-			'Iframely cannot build embeds: api key is required as query-string of embed.js'
+			'Iframely cannot build embeds: api key is required as query-string of embed.js' +
+				(host
+					? `; the copy that runs the page did not read the key of the embed.js tag on ${host}. ` +
+						`Load a single copy (omit_script=1) or pre-set the config: ${KEY_HELP}`
+					: '')
 		);
 	}
 

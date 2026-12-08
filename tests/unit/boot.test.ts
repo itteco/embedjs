@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORE_API, LIB_VERSION, createConstants } from '../../src/constants';
 
@@ -78,6 +77,7 @@ describe('a core booted by another copy', () => {
 		expect(message).toContain('unload()');
 		expect(message).toContain('configure()');
 		expect(message).not.toContain('extendOptions()');
+		// The section it links to is checked in readme-links.test.ts.
 		expect(message).toContain(
 			'Load a single copy (omit_script=1): https://github.com/itteco/embedjs#'
 		);
@@ -95,26 +95,6 @@ describe('a core booted by another copy', () => {
 		expect(warn).toHaveBeenCalledTimes(1);
 		expect(warn.mock.calls[0][0]).toContain('that copy lacks unload().');
 		expect(warn.mock.calls[0][0]).not.toContain('configure()');
-	});
-
-	// The warning leaves the ways out to the README, so the section it names
-	// has to be there under the same heading.
-	it('links to a section of the README', async () => {
-		const warn = await importWith({ load: () => {} });
-		const anchor = /#([\w-]+)$/.exec(warn.mock.calls[0][0])![1];
-		// A heading as GitHub turns it into an anchor.
-		const anchors = readFileSync('README.md', 'utf8')
-			.split(/\r?\n/)
-			.filter((line) => line.startsWith('## '))
-			.map((line) =>
-				line
-					.slice(3)
-					.trim()
-					.toLowerCase()
-					.replace(/[^\w\- ]/g, '')
-					.replace(/ /g, '-')
-			);
-		expect(anchors).toContain(anchor);
 	});
 
 	it('names both versions when another major owns the singleton, even with every method present', async () => {

@@ -36,6 +36,10 @@
   the codes with `omit_script=1`), or pre-set the config, which applies whichever copy starts first:
   `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A `//cdn.iframe.ly/embed.js?key=...` tag, or one
   on the host of the page, is read at the start as before.
+- The warning about a link that cannot be built without a key names the host of an `embed.js` or `iframely.js` tag
+  on the page that has a key the copy running the page did not read, and says what to do: load a single copy
+  (`omit_script=1`) or pre-set the config. Before, it only said that a key is required, on a page that had one in a
+  tag.
 - A copy that finds the page already run by an earlier minor release of 2.x says so in the console, once. Such a
   copy has every method, so nothing was reported before, and the page ran without the features of the later release:
   a 2.0 copy that starts first does not read `data-iframely-options`. It is the warning a 1.x copy gets, with a

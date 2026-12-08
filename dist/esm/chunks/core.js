@@ -478,6 +478,16 @@ function findOwnScript() {
 	const script = document.currentScript;
 	return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 }
+var SCRIPT_TAGS = "script[src*=\"embed.js\"], script[src*=\"iframely.js\"]";
+function unreadKeyHost() {
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
+		const src = scriptSrc(script);
+		const host = scriptHost(src);
+		const query = parseQueryString(src, ["key", "api_key"]);
+		if (host && iframely.SCRIPT_RE.test(src) && (query.key || query.api_key)) return host;
+	}
+	return "";
+}
 function scriptHost(src) {
 	const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
 	return m ? m[1].toLowerCase() : "";
@@ -505,8 +515,7 @@ function readScriptSettings(ownScript, cdnConfigured) {
 	}
 	const hosts = knownDomains().concat(ownHost, document.location.host).map((host) => host.toLowerCase());
 	const pageHas = alreadySet(cdnConfigured);
-	const scripts = document.querySelectorAll("script[src*=\"embed.js\"], script[src*=\"iframely.js\"]");
-	for (const script of scripts) {
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
 		const src = scriptSrc(script);
 		const host = scriptHost(src);
 		if (script !== ownScript && iframely.SCRIPT_RE.test(src) && host && hosts.indexOf(host) > -1) {
@@ -941,6 +950,7 @@ function boot$7() {
 		if (isElement(el) && el.nodeName === "A" && (el.getAttribute("data-iframely-url") || el.getAttribute("href")) && !el.hasAttribute("data-import-uri")) unfurl(el);
 	});
 }
+var KEY_HELP = "https://github.com/itteco/embedjs#using-embedjs-without-api-calls";
 function unfurl(el) {
 	if (!el.getAttribute("data-iframely-url") && !el.getAttribute("href")) return;
 	let src;
@@ -964,7 +974,10 @@ function unfurl(el) {
 			theme: iframely.config.theme,
 			...embedOptions
 		}, iframely.SUPPORTED_QUERY_STRING);
-	} else console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js");
+	} else {
+		const host = unreadKeyHost();
+		console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js" + (host ? `; the copy that runs the page did not read the key of the embed.js tag on ${host}. Load a single copy (omit_script=1) or pre-set the config: ${KEY_HELP}` : ""));
+	}
 	if (!src) el.removeAttribute("data-iframely-url");
 	else {
 		const iframe = document.createElement("iframe");

@@ -19,6 +19,7 @@ export declare function getEmbedOptions(el: Element): Record<string, ConfigValue
 export declare function keepOwnTheme(iframe: Element): void;
 export declare function hasOwnTheme(iframe: Element): boolean;
 export declare function getEndpoint(src: string, options?: Record<string, any>, config_params?: (string | RegExp)[]): string;
+export declare function unreadKeyHost(): string;
 export declare function joinCore(): void;
 export declare function findParentByClass(el: Element, className: string): Element | false;
 export declare function nonTextChildCount(element: Element): number;

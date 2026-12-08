@@ -110,7 +110,8 @@ cloud copy from API embed codes starts first and a `//cdn.iframe.ly/embed.js?key
 The cloud copy does not read a self-hosted tag on any other host. On a page that loads both, your copy brings its
 settings itself: when it runs second it does not start, but it hands the settings of its own tag to the copy that
 did, for what is not set by then, and with them the host of a `//YOUR_CDN/embed.js` tag as the CDN. Plain links that
-the first copy tried before that, without a key, stay links. To rule that out, load a single copy, as the
+the first copy tried before that, without a key, stay links, and the console warning about them names the host of
+the tag whose key was not read. To rule that out, load a single copy, as the
 [section above](#omit-cloud-embedjs-from-api-responses) describes, or pre-set the config, which applies whichever
 copy starts first.
 
