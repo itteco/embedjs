@@ -65,30 +65,31 @@ Links added after page load are picked up by calling `iframely.load()` again, or
 link. `iframely.load(container, url)` appends a new link to a container and unfurls it in one step.
 
 **Options for one embed.** [URL options](https://iframely.com/docs/options) given in the script's query string or to
-`configure()` apply to every embed on the page. To set them for one embed, put them on its link as a JSON object:
+`configure()` apply to every embed on the page. To set them for one embed, put them on its link, written like a query
+string without the `?`:
 
 ```html
 <div class="iframely-embed"><div class="iframely-responsive">
     <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-iframely-url
-       data-iframely-options='{"_start": 30, "theme": "dark"}'></a>
+       data-iframely-options="_start=30&theme=dark"></a>
 </div></div>
 ```
 
-Values are strings, numbers or booleans. An option on a link replaces the same setting of the page for that embed, and
-the other settings of the page still apply. The page's key, the CDN host and the URL cannot be set this way. A link
-with options is always built as an iframe of its own, also when the other links of the page go into one import
-request. The attribute holds no key, so it is safe to keep in stored content.
+An option on a link replaces the same setting of the page for that embed, and the other settings of the page still
+apply. The page's key, the CDN host and the URL cannot be set this way. A link with options is always built as an
+iframe of its own, also when the other links of the page go into one import request. The attribute holds no key, so
+it is safe to keep in stored content.
 
-The value is JSON, so its names and strings are in double quotes. In HTML you write by hand, put the attribute in
-single quotes as above, or write the inner quotes as `&quot;`. A template engine, `setAttribute()` or a framework
-does the escaping for you. An attribute that is not a JSON object is ignored, with a warning in the console. The
-`query` object of the [options form](#4-options-form-url-options) has the right shape, so the options a user picked
-there can be stored as `JSON.stringify(query)`:
+A value goes into the address of the iframe as you write it: `_cc=true` is sent as `_cc=true`. The attribute is read
+the way a browser's `URLSearchParams` reads a query string, so in a value you write by hand, `&` is `%26`, `+` is
+`%2B` and `%` is `%25`. A name may have letters, digits, `_` and `-`; a pair with any other name is skipped, with a
+warning in the console. In code, let `URLSearchParams` do the encoding. It takes the `query` object of the
+[options form](#4-options-form-url-options) as it is, so the options a user picked there can be stored like this:
 
 ```js
 iframely.on('options-changed', function (id, container, query) {
     // `link` is the <a> of the embed this form belongs to.
-    link.setAttribute('data-iframely-options', JSON.stringify(query));
+    link.setAttribute('data-iframely-options', new URLSearchParams(query).toString());
 });
 ```
 

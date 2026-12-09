@@ -1,4 +1,4 @@
-import type { ConfigValue, IframelyWidget } from './types.js';
+import type { IframelyWidget } from './types.js';
 export declare function knownDomains(): string[];
 export declare function isElement(node: unknown): node is Element;
 export declare function loadRoot(el?: unknown, href?: unknown): ParentNode | undefined;
@@ -15,7 +15,7 @@ export declare function getWidget(iframe: Element): IframelyWidget | undefined;
 export declare function setStyles(el: HTMLElement | undefined | null, styles: Record<string, string | number | undefined>): void;
 export declare function applyNonce(element: HTMLElement): void;
 export declare function addQueryString(href: string, options: Record<string, any>): string;
-export declare function getEmbedOptions(el: Element): Record<string, ConfigValue>;
+export declare function getEmbedOptions(el: Element): Record<string, string>;
 export declare function keepOwnTheme(iframe: Element): void;
 export declare function hasOwnTheme(iframe: Element): boolean;
 export declare function getEndpoint(src: string, options?: Record<string, any>, config_params?: (string | RegExp)[]): string;

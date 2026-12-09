@@ -5,7 +5,7 @@
 ### Added
 
 - Options for one embed. A link can carry the [URL options](https://iframely.com/docs/options) of its embed in a
-  `data-iframely-options` attribute, as a JSON object: `data-iframely-options='{"_start": 30, "theme": "dark"}'`.
+  `data-iframely-options` attribute, written like a query string: `data-iframely-options="_start=30&theme=dark"`.
   They go into the address of that embed's iframe, where an option replaces the same setting of the page and the
   other settings of the page still apply. Before, options could only be set for the whole page, or by writing the
   full iframe address with the key into `data-iframely-url`. The attribute cannot set the key, the CDN host or the
@@ -51,9 +51,8 @@
   [README section](README.md#omit-cloud-embedjs-from-api-responses) on loading a single copy.
 - Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
   `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
-  none. So `"lazy": 0` on a link, or `lazy=0` in its `data-iframely-url`, turns lazy loading off for that embed on a
-  page with `lazy` on, and `lazy=true` is read like `lazy=1`. Before, a link could turn lazy loading on with `lazy=1`
-  but not off.
+  none. So `lazy=0` on a link, in either attribute, turns lazy loading off for that embed on a page with `lazy` on,
+  and `lazy=true` is read like `lazy=1`. Before, a link could turn lazy loading on with `lazy=1` but not off.
 
 ## 2.0.1 (2026-11-25)
 

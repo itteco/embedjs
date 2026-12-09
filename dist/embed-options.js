@@ -435,22 +435,18 @@
 	var warnedEmbedOptions = /* @__PURE__ */ new WeakSet();
 	function getEmbedOptions(el) {
 		const options = {};
-		const json = el.getAttribute("data-iframely-options");
-		if (!json) return options;
-		let parsed;
-		try {
-			parsed = JSON.parse(json);
-		} catch {}
-		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-			if (!warnedEmbedOptions.has(el)) {
-				warnedEmbedOptions.add(el);
-				console.warn("Iframely cannot read \"data-iframely-options\": expected a JSON object in", el);
-			}
-			return options;
-		}
-		Object.entries(parsed).forEach(([key, value]) => {
-			if (/^[\w-]+$/.test(key) && RESERVED_EMBED_OPTIONS.indexOf(key) === -1 && (typeof value === "string" || typeof value === "number" || typeof value === "boolean")) options[key] = value;
+		const query = (el.getAttribute("data-iframely-options") || "").trim();
+		if (!query) return options;
+		let unread = false;
+		new URLSearchParams(query.replace(/&amp;/gi, "&")).forEach((value, key) => {
+			const name = key.trim();
+			if (!/^[\w-]+$/.test(name)) unread = true;
+			else if (RESERVED_EMBED_OPTIONS.indexOf(name) === -1) options[name] = value.trim();
 		});
+		if (unread && !warnedEmbedOptions.has(el)) {
+			warnedEmbedOptions.add(el);
+			console.warn("Iframely cannot read \"data-iframely-options\": expected options like \"_start=30&theme=dark\" in", el);
+		}
 		return options;
 	}
 	var ownTheme = /* @__PURE__ */ new WeakSet();

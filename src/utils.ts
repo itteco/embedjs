@@ -3,7 +3,7 @@ import iframely from './iframely.js';
 // functions called after both modules have evaluated. Keep the namespace
 // import and keep cross-module use deferred (never at top level).
 import * as messaging from './messaging.js';
-import type { ConfigValue, IframelyWidget } from './types.js';
+import type { IframelyWidget } from './types.js';
 
 const ABSOLUTE_URL_RE = /^(?:https?:)?\/\//i;
 
@@ -408,49 +408,47 @@ export function addQueryString(href: string, options: Record<string, any>): stri
 // endpoint, so they are not left for a link to set either.
 const RESERVED_EMBED_OPTIONS = ['url', 'uri', 'ids', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
 
-// The links already reported for an attribute that cannot be read.
+// The links already reported for an attribute with a name that cannot be read.
 const warnedEmbedOptions = new WeakSet<Element>();
 
 // The URL options of one embed, from the `data-iframely-options` attribute of
-// its link: a JSON object of strings, numbers and booleans, such as
-// {"_start": 30, "theme": "dark"}. The attribute comes with stored content, so
-// anything else in it is skipped; names are limited to what can go into a
-// query string as it is.
-export function getEmbedOptions(el: Element): Record<string, ConfigValue> {
-	const options: Record<string, ConfigValue> = {};
-	const json = el.getAttribute('data-iframely-options');
-	if (!json) {
+// its link: a query string without the `?`, such as "_start=30&theme=dark".
+// It is read the way `new URLSearchParams(options).toString()` writes one: `+`
+// is a space and percent-encoding is decoded. Values go into the address as
+// written: `true` stays `true`, where a boolean of the page's config becomes
+// 1 or 0 (addQueryString). The attribute comes with stored content, so names
+// are limited to what can go into a query string as it is, and a pair with
+// any other name is skipped.
+export function getEmbedOptions(el: Element): Record<string, string> {
+	const options: Record<string, string> = {};
+	const query = (el.getAttribute('data-iframely-options') || '').trim();
+	if (!query) {
 		return options;
 	}
 
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(json);
-	} catch {
-		// Reported below.
-	}
-	if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-		// Once for a link: the import loader reads the attribute before the
-		// link is built, and a link that stays on the page is read again.
-		if (!warnedEmbedOptions.has(el)) {
-			warnedEmbedOptions.add(el);
-			console.warn(
-				'Iframely cannot read "data-iframely-options": expected a JSON object in',
-				el
-			);
-		}
-		return options;
-	}
-
-	Object.entries(parsed).forEach(([key, value]) => {
-		if (
-			/^[\w-]+$/.test(key) &&
-			RESERVED_EMBED_OPTIONS.indexOf(key) === -1 &&
-			(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
-		) {
-			options[key] = value;
+	// Content that was escaped twice has `&amp;` for `&`, as a script src may
+	// (scriptSrc), and an attribute written by hand may break a line or leave
+	// spaces around a name or a value. Of two pairs with one name, the last
+	// is used.
+	let unread = false;
+	new URLSearchParams(query.replace(/&amp;/gi, '&')).forEach((value, key) => {
+		const name = key.trim();
+		if (!/^[\w-]+$/.test(name)) {
+			unread = true;
+		} else if (RESERVED_EMBED_OPTIONS.indexOf(name) === -1) {
+			options[name] = value.trim();
 		}
 	});
+
+	// Once for a link: the import loader reads the attribute before the link
+	// is built, and a link that stays on the page is read again.
+	if (unread && !warnedEmbedOptions.has(el)) {
+		warnedEmbedOptions.add(el);
+		console.warn(
+			'Iframely cannot read "data-iframely-options": expected options like "_start=30&theme=dark" in',
+			el
+		);
+	}
 	return options;
 }
 
