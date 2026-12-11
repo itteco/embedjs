@@ -1,4 +1,4 @@
-/*! @iframely/embed.js 2.1.0 | MIT | https://github.com/itteco/embedjs */
+/*! @iframely/embed.js 2.1.0-next.1 | MIT | https://github.com/itteco/embedjs */
 (function() {
 
 // src/iframely.ts
@@ -16,7 +16,7 @@
 	});
 
 // src/constants.ts
-	var LIB_VERSION = "2.1.0";
+	var LIB_VERSION = "2.1.0-next.1";
 	var CORE_API = [
 		"addEventListener",
 		"buildImportWidgets",
@@ -1386,9 +1386,9 @@
 		const missing = CORE_API.filter((name) => typeof iframely[name] !== "function");
 		const theirs = iframely.LIB_VERSION;
 		const known = typeof theirs === "string";
-		const otherMajor = known && major(theirs) !== major("2.1.0");
+		const otherMajor = known && major(theirs) !== major("2.1.0-next.1");
 		const foreign = missing.length > 0 || otherMajor;
-		const older = known && minor(theirs) < minor("2.1.0");
+		const older = known && minor(theirs) < minor("2.1.0-next.1");
 		if ((foreign || older) && !warned) {
 			warned = true;
 			const problem = missing.length ? "that copy lacks " + missing.join("(), ") + "()" : otherMajor ? "that copy is a different major version" : "the page runs without what later releases added";

@@ -1,6 +1,9 @@
 # Changelog
 
-## 2.1.0 (unreleased)
+## 2.1.0-next.1 (2026-12-11)
+
+First pre-release of 2.1. Options for one embed in `data-iframely-options`, and safer handling of the settings and
+the key on a page with two copies of the script, on top of 2.0.1.
 
 ### Added
 
