@@ -24,11 +24,13 @@ function normalizeCdn(cdn: string): string {
 
 // `cdn` is not a config value but the host of the iframes (iframely.CDN):
 // endpoints are built on it and iframes are recognised by it. Empty and
-// disabled values are ignored. Returns whether the value was applied.
+// disabled values are ignored. Returns whether the value was applied, and
+// notes it on the shared core for a copy that runs later (see joinCore).
 function setCdn(value: unknown): boolean {
 	const cdn = typeof value === 'string' ? normalizeCdn(value) : '';
 	if (cdn && cdn !== '0' && cdn !== 'false') {
 		iframely.CDN = cdn;
+		iframely._cdnSet = true;
 		return true;
 	}
 	return false;
@@ -662,12 +664,12 @@ function alreadySet(cdnSet: boolean): (name: string) => boolean {
 // API embed codes and a tag of its own then ends up with the same key and
 // CDN whichever copy starts first.
 //
-// The CDN counts as not set while it is an Iframely domain: the default, or
-// the host of the cloud script that started the core. The host of the tag
-// is not taken for it when it is an Iframely domain too (the cloud script
-// that runs second leaves the CDN as it is), nor when it is the host of the
-// page: no CDN serves the page itself, and such a page works as long as the
-// other copy starts first.
+// The CDN counts as not set while it is an Iframely domain that the page did
+// not ask for: the default, or the host of the cloud script that started the
+// core. The host of the tag is not taken for it when it is an Iframely domain
+// too (the cloud script that runs second leaves the CDN as it is), nor when
+// it is the host of the page: no CDN serves the page itself, and such a page
+// works as long as the other copy starts first.
 export function joinCore(): void {
 	const ownScript = findOwnScript();
 	if (!ownScript) {
@@ -675,7 +677,7 @@ export function joinCore(): void {
 	}
 	const src = scriptSrc(ownScript);
 	const isIframelyDomain = (host: string) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
-	const cdnSet = !isIframelyDomain(normalizeCdn(iframely.CDN));
+	const cdnSet = !!iframely._cdnSet || !isIframelyDomain(normalizeCdn(iframely.CDN));
 	const options = scriptSettings(src, alreadySet(cdnSet));
 
 	const m = src.match(iframely.CDN_RE);

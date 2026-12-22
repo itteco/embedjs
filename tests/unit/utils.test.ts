@@ -568,6 +568,7 @@ describe('a copy that finds the core started', () => {
 
 	beforeEach(() => {
 		iframely.CDN = defaultCdn;
+		delete iframely._cdnSet;
 	});
 
 	// Runs joinCore() as the copy loaded by `ownScript` does.
@@ -623,6 +624,29 @@ describe('a copy that finds the core started', () => {
 		join(addScript('//other.example/embed.js?key=K&cdn=x.example'));
 		expect(iframely.config).toEqual({ key: 'K' });
 		expect(iframely.CDN).toBe('my.cdn.example');
+	});
+
+	it('keeps an Iframely domain that the page set as the CDN', () => {
+		const second = () =>
+			join(addScript('https://static.example.com/embed.js?key=K&cdn=x.example'));
+
+		iframely.config = { cdn: defaultCdn };
+		init(addScript(cloud));
+		second();
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe(defaultCdn);
+
+		delete iframely._cdnSet;
+		init(addScript(cloud + '?cdn=iframely.net'));
+		second();
+		expect(iframely.CDN).toBe('iframely.net');
+
+		delete iframely._cdnSet;
+		iframely.CDN = defaultCdn;
+		init(addScript(cloud));
+		iframely.configure({ cdn: 'if-cdn.com' });
+		second();
+		expect(iframely.CDN).toBe('if-cdn.com');
 	});
 
 	it('takes ?cdn= of its tag ahead of the host of the tag', () => {

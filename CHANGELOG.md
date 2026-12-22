@@ -30,9 +30,10 @@ the key on a page with two copies of the script, on top of 2.0.1.
 - A copy of the script that runs after another one has started hands over the settings of its own tag. It still does
   not start, but what its tag has and the page has not set yet is given to the first copy, and so is the host of the
   tag as the CDN, when the file is at the root of a host (`//YOUR_CDN/embed.js`) and the CDN is still an Iframely
-  domain. A page with the cloud script from API embed codes and a `//YOUR_CDN/embed.js?key=...` tag used to build
-  its iframes on `cdn.iframe.ly` or on `YOUR_CDN` depending on which copy started first; now it is `YOUR_CDN` either
-  way. A page with two tags that have different settings gets those of the second tag added to those of the first.
+  domain the page did not set itself (`?cdn=`, the pre-set config or `configure({ cdn })`). A page with the cloud
+  script from API embed codes and a `//YOUR_CDN/embed.js?key=...` tag used to build its iframes on `cdn.iframe.ly` or
+  on `YOUR_CDN` depending on which copy started first; now it is `YOUR_CDN` either way. A page with two tags that have
+  different settings gets those of the second tag added to those of the first.
 - The copy that starts first no longer takes the key from a self-hosted `embed.js?key=...` tag on another host, such
   as an asset host or a CDN host the page has not configured: see Fixed. The key now arrives when the self-hosted
   copy runs. Plain links without a key that the first copy tried before that stay links. Load a single copy (request

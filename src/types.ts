@@ -175,6 +175,8 @@ type CustomEventName<E extends string> = E extends IframelyEventName ? never : E
 export interface Iframely {
 	config: IframelyConfig;
 	_loaded?: boolean;
+	/** @internal The page set the CDN explicitly, be it to an Iframely domain. */
+	_cdnSet?: boolean;
 
 	// events.ts
 	/**

@@ -232,6 +232,7 @@ function setCdn(value) {
 	const cdn = typeof value === "string" ? normalizeCdn(value) : "";
 	if (cdn && cdn !== "0" && cdn !== "false") {
 		iframely.CDN = cdn;
+		iframely._cdnSet = true;
 		return true;
 	}
 	return false;
@@ -534,7 +535,7 @@ function joinCore() {
 	if (!ownScript) return;
 	const src = scriptSrc(ownScript);
 	const isIframelyDomain = (host) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
-	const cdnSet = !isIframelyDomain(normalizeCdn(iframely.CDN));
+	const cdnSet = !!iframely._cdnSet || !isIframelyDomain(normalizeCdn(iframely.CDN));
 	const options = scriptSettings(src, alreadySet(cdnSet));
 	const m = src.match(iframely.CDN_RE);
 	if (m && !options.cdn && !cdnSet && !isIframelyDomain(m[1]) && m[1].toLowerCase() !== document.location.host) options.cdn = m[1];
