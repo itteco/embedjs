@@ -36,10 +36,10 @@ the key on a page with two copies of the script, on top of 2.0.1.
   different settings gets those of the second tag added to those of the first.
 - The copy that starts first no longer takes the key from a self-hosted `embed.js?key=...` tag on another host, such
   as an asset host or a CDN host the page has not configured: see Fixed. The key now arrives when the self-hosted
-  copy runs. Plain links without a key that the first copy tried before that stay links. Load a single copy (request
-  the codes with `omit_script=1`), or pre-set the config, which applies whichever copy starts first:
-  `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`. A `//cdn.iframe.ly/embed.js?key=...` tag, or one
-  on the host of the page, is read at the start as before.
+  copy runs, and the plain links that the first copy could not build without it are built then. To avoid the wait and
+  the console warning about those links, load a single copy (request the codes with `omit_script=1`), or pre-set the
+  config, which applies whichever copy starts first: `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`.
+  A `//cdn.iframe.ly/embed.js?key=...` tag, or one on the host of the page, is read at the start as before.
 - The warning about a link that cannot be built without a key names the host of an `embed.js` or `iframely.js` tag
   on the page that has a key the copy running the page did not read, and says what to do: load a single copy
   (`omit_script=1`) or pre-set the config. Before, it only said that a key is required, on a page that had one in a

@@ -90,6 +90,8 @@ function unfurl(el: HTMLAnchorElement): void {
 						`Load a single copy (omit_script=1) or pre-set the config: ${KEY_HELP}`
 					: '')
 		);
+		// That copy builds the link when it brings the key (see joinCore).
+		(iframely._keylessLinks ||= new Set()).add(el);
 	}
 
 	if (!src) {

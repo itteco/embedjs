@@ -158,6 +158,8 @@ export interface Iframely {
     _loaded?: boolean;
     /** @internal The page set the CDN explicitly, be it to an Iframely domain. */
     _cdnSet?: boolean;
+    /** @internal Links not built for want of a key, for a copy that brings one. */
+    _keylessLinks?: Set<HTMLAnchorElement>;
     /**
      * Subscribe to a library event (see {@link IframelyEvents}) or a custom one.
      * Returns a function that removes this subscription.

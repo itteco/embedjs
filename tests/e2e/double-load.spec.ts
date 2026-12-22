@@ -51,3 +51,26 @@ test('a copy that runs second hands the key and the CDN host of its tag to the f
 	});
 	expect(state).toEqual({ cdn: 'cdn.example.net', api_key: 'TEST' });
 });
+
+test('a link the first copy tried without a key is built when the second copy brings it', async ({
+	page
+}) => {
+	const bundle = { contentType: 'text/javascript', path: 'dist/embed.js' };
+	await page.route('https://static.example.net/js/embed.js*', (route) => route.fulfill(bundle));
+	await page.route('**/api/iframe*', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<!doctype html><html></html>' })
+	);
+	// The demo page without its second tag, which comes late here.
+	await page.route('https://cdn.example.net/embed.js*', (route) => route.abort());
+	const warned = page.waitForEvent('console', (msg) =>
+		msg.text().includes('api key is required')
+	);
+	await page.goto('/demo/two-copies.html');
+	await warned;
+	await expect(page.locator('.iframely-responsive iframe')).toHaveCount(0);
+
+	await page.addScriptTag({ url: 'https://static.example.net/js/embed.js?api_key=LATE' });
+	const iframe = page.locator('.iframely-responsive iframe');
+	await expect(iframe).toHaveCount(1);
+	expect(await iframe.getAttribute('src')).toContain('api_key=LATE');
+});

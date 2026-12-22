@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import iframely from '../../src/iframely';
 import { boot as bootConst } from '../../src/const';
 import { boot as bootEvents } from '../../src/events';
-import { boot as bootUtils } from '../../src/utils';
+import { boot as bootUtils, joinCore } from '../../src/utils';
 import { boot as bootAhref } from '../../src/ahref';
 
 beforeAll(() => {
@@ -14,6 +14,7 @@ beforeAll(() => {
 
 beforeEach(() => {
 	iframely.config = {};
+	delete iframely._keylessLinks;
 	document.body.innerHTML = '';
 });
 
@@ -79,5 +80,76 @@ describe('a link without a key', () => {
 				'https://site.example/app.js?key=K'
 			)
 		).toBe(WARNING);
+	});
+});
+
+// The key can come with a copy that runs after the links were loaded.
+describe('links loaded before a second copy brings the key', () => {
+	// Runs joinCore() as the copy loaded by a tag with this src does.
+	function join(src: string): void {
+		const script = document.createElement('script');
+		script.setAttribute('src', src);
+		Object.defineProperty(document, 'currentScript', { configurable: true, value: script });
+		try {
+			joinCore();
+		} finally {
+			delete (document as any).currentScript;
+		}
+	}
+
+	function addLink(id: number): HTMLAnchorElement {
+		const a = document.createElement('a');
+		a.setAttribute('href', 'https://x.example/' + id);
+		a.setAttribute('data-iframely-url', '');
+		document.body.appendChild(a);
+		return a;
+	}
+
+	const urls = () =>
+		Array.from(document.querySelectorAll('iframe')).map((iframe) => {
+			const params = new URL(iframe.getAttribute('src')!, 'https://page.example')
+				.searchParams;
+			return [params.get('url'), params.get('key'), params.get('_start')];
+		});
+
+	beforeEach(() => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+	});
+
+	it('are built then, once, with their own options', () => {
+		addLink(1);
+		addLink(2).setAttribute('data-iframely-options', '_start=30');
+		iframely.load();
+		expect(urls()).toEqual([]);
+
+		join('https://static.example.com/js/embed.js?key=K');
+		const built = [
+			['https://x.example/1', 'K', null],
+			['https://x.example/2', 'K', '30']
+		];
+		expect(urls()).toEqual(built);
+
+		join('https://static.example.com/js/embed.js?key=K');
+		iframely.load();
+		expect(urls()).toEqual(built);
+	});
+
+	it('wait for a copy that has the key', () => {
+		addLink(1);
+		iframely.load();
+		join('https://static.example.com/js/embed.js?maxwidth=300');
+		expect(urls()).toEqual([]);
+		join('https://static.example.com/js/embed.js?key=K');
+		expect(urls()).toHaveLength(1);
+	});
+
+	it('are left alone when they are gone from the page or were never loaded', () => {
+		const gone = addLink(1);
+		iframely.load();
+		gone.remove();
+		const untouched = addLink(2);
+		join('https://static.example.com/js/embed.js?key=K');
+		expect(urls()).toEqual([]);
+		expect(untouched.isConnected).toBe(true);
 	});
 });

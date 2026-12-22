@@ -549,7 +549,15 @@
 		if (Object.keys(options).length > 0) {
 			iframely.configure(options);
 			if (options.theme && iframely.config.theme) iframely.setTheme(iframely.config.theme);
+			if (options.key || options.api_key) loadKeylessLinks();
 		}
+	}
+	function loadKeylessLinks() {
+		const links = iframely._keylessLinks;
+		delete iframely._keylessLinks;
+		links?.forEach((link) => {
+			if (link.isConnected) iframely.trigger("load", link);
+		});
 	}
 	function requestSizeOfExistingIframes(domains, root = document) {
 		root.querySelectorAll(iframeSelector(domains)).forEach((iframe) => {
@@ -988,6 +996,7 @@
 		} else {
 			const host = unreadKeyHost();
 			console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js" + (host ? `; the copy that runs the page did not read the key of the embed.js tag on ${host}. Load a single copy (omit_script=1) or pre-set the config: ${KEY_HELP}` : ""));
+			(iframely._keylessLinks ||= /* @__PURE__ */ new Set()).add(el);
 		}
 		if (!src) el.removeAttribute("data-iframely-url");
 		else {

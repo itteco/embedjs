@@ -530,8 +530,8 @@ const SCRIPT_TAGS = 'script[src*="embed.js"], script[src*="iframely.js"]';
 // query string, for a page that has no key: the copy that runs the page did
 // not read it. It reads another tag only when its own has no settings, and
 // only from a host it can trust (see readScriptSettings); the copy of that
-// tag hands the key over when it runs (joinCore), which can be too late for
-// the links on the page. '' when there is no such tag.
+// tag hands the key over if it runs and joins the core (joinCore). '' when
+// there is no such tag.
 export function unreadKeyHost(): string {
 	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
 		const src = scriptSrc(script);
@@ -664,6 +664,9 @@ function alreadySet(cdnSet: boolean): (name: string) => boolean {
 // API embed codes and a tag of its own then ends up with the same key and
 // CDN whichever copy starts first.
 //
+// The links the core could not build without a key are built when the tag
+// brings one, so they do not depend on which copy runs first either.
+//
 // The CDN counts as not set while it is an Iframely domain that the page did
 // not ask for: the default, or the host of the cloud script that started the
 // core. The host of the tag is not taken for it when it is an Iframely domain
@@ -697,7 +700,22 @@ export function joinCore(): void {
 		if (options.theme && iframely.config.theme) {
 			iframely.setTheme(iframely.config.theme);
 		}
+		if (options.key || options.api_key) {
+			loadKeylessLinks();
+		}
 	}
+}
+
+// Builds the links that were loaded before the page had a key. Those no
+// longer in the document are dropped.
+function loadKeylessLinks(): void {
+	const links = iframely._keylessLinks;
+	delete iframely._keylessLinks;
+	links?.forEach((link) => {
+		if (link.isConnected) {
+			iframely.trigger('load', link);
+		}
+	});
 }
 
 function requestSizeOfExistingIframes(domains: string[], root: ParentNode = document): void {
