@@ -93,7 +93,7 @@
 	}
 
 // src/const.ts
-	function boot$14() {
+	function boot$15() {
 		const constants = createConstants();
 		constants.CDN = iframely.CDN || constants.CDN;
 		Object.assign(iframely, constants);
@@ -126,7 +126,7 @@
 		});
 		if (event === "init") callbacksStack[event] = [];
 	}
-	function boot$13() {
+	function boot$14() {
 		iframely.on = (event, cb) => {
 			const listener = { cb };
 			callbacksStack[event] = (callbacksStack[event] || []).concat(listener);
@@ -197,7 +197,7 @@
 		}
 		return foundIframe;
 	}
-	function boot$12() {
+	function boot$13() {
 		if (!iframely.findIframe) iframely.findIframe = (options) => {
 			let foundIframe = findIframeInElement(document, options);
 			if (!foundIframe) foundIframe = findIframeInShadowRoots(document, options);
@@ -270,7 +270,7 @@
 	function iframeSelector(domains) {
 		return domains.map((domain) => "iframe[src*=\"" + domain + "\"]").join(", ");
 	}
-	function boot$11() {
+	function boot$12() {
 		const ownScript = findOwnScript();
 		iframely.on("init", () => {
 			let cdnConfigured = false;
@@ -633,7 +633,7 @@
 		if (options && options.margin) result.rootMargin = options.margin + "px " + options.margin + "px " + options.margin + "px " + options.margin + "px";
 		return result;
 	}
-	function boot$10() {
+	function boot$11() {
 		iframely.on("init", () => {
 			iframely.configure({ intersection: 1 });
 		});
@@ -680,7 +680,7 @@
 		const iframes = parent.getElementsByTagName("iframe");
 		for (let i = 0; i < iframes.length; i++) if (!hasOwnTheme(iframes[i])) setThemeInIframe(iframes[i], theme);
 	}
-	function boot$9() {
+	function boot$10() {
 		iframely.setTheme = (theme, container) => {
 			if (theme && iframely.SUPPORTED_THEMES.indexOf(theme) > -1) {
 				if (container) {
@@ -700,7 +700,7 @@
 	var widgetsCache = {};
 	var importRoot;
 	var documentLoadPending = false;
-	function boot$8() {
+	function boot$9() {
 		iframely.on("load", (el, href) => {
 			const root = loadRoot(el, href);
 			if (!root) return;
@@ -949,7 +949,7 @@
 	}
 
 // src/ahref.ts
-	function boot$7() {
+	function boot$8() {
 		iframely.on("load", (container, href) => {
 			if (container && container.nodeName && typeof href === "string") {
 				const a = document.createElement("a");
@@ -1027,7 +1027,7 @@
 	}
 
 // src/lazy-img-placeholder.ts
-	function boot$6() {
+	function boot$7() {
 		iframely.on("load", (el) => {
 			if (isElement(el) && el.nodeName === "IFRAME" && el.hasAttribute("data-iframely-url") && el.hasAttribute("data-img") && !el.getAttribute("src")) {
 				const dataImg = el.getAttribute("data-img");
@@ -1174,7 +1174,7 @@
 	};
 
 // src/lazy-iframe.ts
-	function boot$5() {
+	function boot$6() {
 		iframely.on("load", (el, href) => {
 			const root = loadRoot(el, href);
 			if (root) {
@@ -1208,7 +1208,7 @@
 	}
 
 // src/widget-cancel.ts
-	function boot$4() {
+	function boot$5() {
 		iframely.on("message", (widget, message) => {
 			if (message.method === "cancelWidget") iframely.cancelWidget(widget);
 		});
@@ -1261,7 +1261,7 @@
 		"box-shadow": "",
 		overflow: ""
 	};
-	function boot$3() {
+	function boot$4() {
 		iframely.on("message", (widget, message) => {
 			if (message.method === "setIframelyWidgetSize" || message.method === "resize" || message.method === "setIframelyEmbedData" || message.type === "embed-size" || message.context === "iframe.resize") {
 				let frame_styles = null;
@@ -1330,6 +1330,43 @@
 		}
 	}
 
+// src/posts.ts
+	var POSTS = {
+		"https://platform.twitter.com": (data) => {
+			const said = data["twttr.embed"];
+			return {
+				height: said?.method === "twttr.private.resize" && said.params?.[0]?.height,
+				gone: said?.method === "twttr.private.no_results"
+			};
+		},
+		"https://embed.bsky.app": (data) => ({ height: data.height })
+	};
+	function boot$3() {
+		window.addEventListener("message", (e) => {
+			const read = Object.hasOwn(POSTS, e.origin) ? POSTS[e.origin] : void 0;
+			if (!read || !e.data || typeof e.data !== "object") return;
+			const { height, gone } = read(e.data);
+			const sized = typeof height === "number" && Number.isFinite(height) && height > 0;
+			if (!sized && !gone) return;
+			const iframe = iframely.findIframe({
+				contentWindow: e.source,
+				domains: [new URL(e.origin).host]
+			});
+			const widget = iframe && getWidget(iframe);
+			if (!widget) return;
+			if (sized) {
+				iframely.trigger("message", widget, {
+					method: "resize",
+					height: Math.ceil(height)
+				});
+				return;
+			}
+			const { id } = parseQueryString(iframe.getAttribute("src") ?? "");
+			if (id) widget.url = "https://x.com/i/web/status/" + id;
+			iframely.trigger("message", widget, { method: "cancelWidget" });
+		});
+	}
+
 // src/widget-click.ts
 	function boot$2() {
 		iframely.on("message", (widget, message) => {
@@ -1372,10 +1409,11 @@
 			return false;
 		}
 		iframely._loaded = true;
+		boot$15();
 		boot$14();
+		boot$12();
 		boot$13();
 		boot$11();
-		boot$12();
 		boot$10();
 		boot$9();
 		boot$8();
