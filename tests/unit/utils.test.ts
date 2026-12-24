@@ -72,6 +72,22 @@ describe('addQueryString', () => {
 			'//host/p?a=1&c=3'
 		);
 	});
+
+	it('takes a key as present by its whole name only', () => {
+		expect(utils.addQueryString('//host/p?_hotkey=1&maxwidth=5', { key: 'k', width: 3 })).toBe(
+			'//host/p?_hotkey=1&maxwidth=5&key=k&width=3'
+		);
+		// Not in a value or in the path either.
+		expect(utils.addQueryString('//host/key=/p?url=x%3Fa&b=key=1', { key: 'k' })).toBe(
+			'//host/key=/p?url=x%3Fa&b=key=1&key=k'
+		);
+	});
+
+	it('does not add `key` to an address that has `api_key`', () => {
+		expect(utils.addQueryString('//host/p?api_key=own', { key: 'k', a: 1 })).toBe(
+			'//host/p?api_key=own&a=1'
+		);
+	});
 });
 
 describe('parseQueryString', () => {
@@ -436,24 +452,93 @@ describe('script tags of other providers', () => {
 	it('reads settings from another tag when its own has none', () => {
 		// API embed codes add the cloud script without a query string; it may
 		// boot first on a page whose own tag carries the key.
-		const own = addScript('//cdn.iframe.ly/embed.js');
+		const own = addScript('https://iframely.net/embed.js');
 		addScript(tiktok);
-		addScript('https://your.host/js/embed.js?key=K&maxwidth=300');
-		addScript('https://other.host/js/embed.js?key=LATER');
+		addScript('//cdn.iframe.ly/embed.js?key=K&maxwidth=300');
+		addScript('//cdn.iframe.ly/embed.js?key=LATER');
 		init(own);
 		expect(iframely.config).toEqual({ key: 'K', maxwidth: '300' });
-		expect(iframely.CDN).toBe(defaultCdn);
 	});
 
-	it('reads settings from a tag on the page without a tag of its own', () => {
-		addScript('https://your.host/js/embed.js?key=K');
+	it('reads another tag only from a host that can be the page’s Iframely script', () => {
+		// An Iframely domain, the configured CDN, the host of its own tag and
+		// the host of the page, whatever the case of the host is written in.
+		const trusted = [
+			['//cdn.iframe.ly/embed.js', '//IF-CDN.com/embed.js?key=K'],
+			['//cdn.iframe.ly/embed.js', 'https://my.cdn.example/js/iframely.js?key=K'],
+			['https://Static.example.com/js/embed.js', '//static.example.com/v2/embed.js?key=K'],
+			['//cdn.iframe.ly/embed.js', document.location.origin + '/js/embed.js?key=K']
+		];
+		for (const [own, other] of trusted) {
+			document.body.innerHTML = '';
+			iframely.config = { cdn: 'my.cdn.example' };
+			const ownScript = addScript(own);
+			addScript(other);
+			init(ownScript);
+			expect(iframely.config).toEqual({ key: 'K' });
+		}
+	});
+
+	it('does not read a tag of another host when its own has no settings', () => {
+		for (const other of [
+			'https://widgets.example.com/v2/embed.js?key=THEIRS&theme=dark',
+			'https://widgets.example.com/embed.js?cdn=widgets.example.com',
+			'//not-cdn.iframe.ly/embed.js?key=THEIRS',
+			'//cdn.iframe.ly.example.com/embed.js?key=THEIRS'
+		]) {
+			document.body.innerHTML = '';
+			iframely.config = {};
+			addScript(other);
+			init(addScript('//cdn.iframe.ly/embed.js'));
+			expect(iframely.config).toEqual({});
+			expect(iframely.CDN).toBe(defaultCdn);
+		}
+	});
+
+	it('without a tag of its own reads a tag on an Iframely host, not one of another host', () => {
+		// The ES module and a bundled copy.
+		addScript('https://widgets.example.com/v2/embed.js?key=THEIRS&theme=dark');
+		init();
+		expect(iframely.config).toEqual({});
+
+		addScript('//cdn.iframe.ly/embed.js?key=K');
 		init();
 		expect(iframely.config).toEqual({ key: 'K' });
 	});
 
+	it('keeps what the page has set when another tag provides settings', () => {
+		iframely.config = {
+			api_key: 'PRESET',
+			language: 'de',
+			cancel_link: 'text',
+			cdn: 'a.example'
+		};
+		const own = addScript('//cdn.iframe.ly/embed.js');
+		addScript(
+			'//iframe.ly/embed.js?key=K&api_key=A&language=fr&maxwidth=300&cancel=0&cdn=b.example'
+		);
+		init(own);
+		expect(iframely.config).toEqual({
+			api_key: 'PRESET',
+			language: 'de',
+			cancel_link: 'text',
+			maxwidth: '300'
+		});
+		expect(iframely.CDN).toBe('a.example');
+	});
+
+	it('moves on to the next tag when the first has nothing the page has not set', () => {
+		iframely.config = { language: 'de' };
+		const own = addScript('//cdn.iframe.ly/embed.js');
+		addScript('//iframe.ly/embed.js?language=fr');
+		addScript('//iframe.ly/embed.js?key=K');
+		init(own);
+		expect(iframely.config).toEqual({ language: 'de', key: 'K' });
+	});
+
 	it('takes ?cdn= but not the host from the tag that provides the settings', () => {
 		const own = addScript('//cdn.iframe.ly/embed.js');
-		addScript('https://static.example.com/embed.js?key=K');
+		addScript('//if-cdn.com/embed.js?key=K');
 		init(own);
 		expect(iframely.config.key).toBe('K');
 		expect(iframely.CDN).toBe(defaultCdn);
@@ -461,7 +546,7 @@ describe('script tags of other providers', () => {
 		document.body.innerHTML = '';
 		iframely.config = {};
 		const again = addScript('//cdn.iframe.ly/embed.js');
-		addScript('https://static.example.com/embed.js?key=K&cdn=my.cdn.example');
+		addScript('//if-cdn.com/embed.js?key=K&cdn=my.cdn.example');
 		init(again);
 		expect(iframely.config).toEqual({ key: 'K' });
 		expect(iframely.CDN).toBe('my.cdn.example');
@@ -472,6 +557,145 @@ describe('script tags of other providers', () => {
 		init(addScript('https://site.example/app.js?theme=dark&_=1700000000'));
 		expect(iframely.config).toEqual({});
 		expect(iframely.CDN).toBe(defaultCdn);
+	});
+});
+
+// A copy that runs after another one has started the core does not boot. It
+// hands the core the settings and the CDN host of its own tag instead.
+describe('a copy that finds the core started', () => {
+	const defaultCdn = 'cdn.iframe.ly';
+	const cloud = '//cdn.iframe.ly/embed.js';
+
+	beforeEach(() => {
+		iframely.CDN = defaultCdn;
+		delete iframely._cdnSet;
+	});
+
+	// Runs joinCore() as the copy loaded by `ownScript` does.
+	function join(ownScript?: HTMLScriptElement): void {
+		if (ownScript) {
+			Object.defineProperty(document, 'currentScript', {
+				configurable: true,
+				value: ownScript
+			});
+		}
+		try {
+			utils.joinCore();
+		} finally {
+			delete (document as any).currentScript;
+		}
+	}
+
+	it('gives a page the same key and CDN whichever copy starts first', () => {
+		// The cloud copy cannot tell YOUR_CDN from another provider's host and
+		// starts without settings; the copy from that tag brings them.
+		const first = addScript(cloud);
+		const second = addScript('//YOUR_CDN.example/embed.js?key=K&maxwidth=300');
+		init(first);
+		expect(iframely.config).toEqual({});
+		join(second);
+		const cloudFirst = { config: iframely.config, cdn: iframely.CDN };
+		expect(cloudFirst).toEqual({
+			config: { key: 'K', maxwidth: '300' },
+			cdn: 'YOUR_CDN.example'
+		});
+
+		iframely.config = {};
+		iframely.CDN = defaultCdn;
+		init(second);
+		join(first);
+		expect({ config: iframely.config, cdn: iframely.CDN }).toEqual(cloudFirst);
+	});
+
+	it('adds only the settings that are not set', () => {
+		init(addScript(cloud + '?key=A&language=de'));
+		join(
+			addScript(
+				'https://static.example.com/js/embed.js?key=B&api_key=C&language=fr&maxwidth=300'
+			)
+		);
+		expect(iframely.config).toEqual({ key: 'A', language: 'de', maxwidth: '300' });
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('keeps a CDN that is not an Iframely domain', () => {
+		iframely.config = { cdn: 'my.cdn.example' };
+		init(addScript(cloud));
+		join(addScript('//other.example/embed.js?key=K&cdn=x.example'));
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe('my.cdn.example');
+	});
+
+	it('keeps an Iframely domain that the page set as the CDN', () => {
+		const second = () =>
+			join(addScript('https://static.example.com/embed.js?key=K&cdn=x.example'));
+
+		iframely.config = { cdn: defaultCdn };
+		init(addScript(cloud));
+		second();
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe(defaultCdn);
+
+		delete iframely._cdnSet;
+		init(addScript(cloud + '?cdn=iframely.net'));
+		second();
+		expect(iframely.CDN).toBe('iframely.net');
+
+		delete iframely._cdnSet;
+		iframely.CDN = defaultCdn;
+		init(addScript(cloud));
+		iframely.configure({ cdn: 'if-cdn.com' });
+		second();
+		expect(iframely.CDN).toBe('if-cdn.com');
+	});
+
+	it('takes ?cdn= of its tag ahead of the host of the tag', () => {
+		init(addScript('https://iframely.net/embed.js'));
+		expect(iframely.CDN).toBe('iframely.net');
+		join(addScript('//YOUR_CDN.example/embed.js?cdn=abc.example'));
+		expect(iframely.CDN).toBe('abc.example');
+	});
+
+	it('leaves the CDN alone when its tag is on an Iframely domain', () => {
+		// The cloud script of API embed codes running second.
+		init(addScript(cloud + '?key=K'));
+		join(addScript('https://iframely.net/embed.js'));
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('does not take the host of the page for the CDN', () => {
+		init(addScript(cloud));
+		join(addScript(document.location.origin + '/embed.js?key=K'));
+		expect(iframely.config).toEqual({ key: 'K' });
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('does nothing without a tag of its own (ES module, bundled copy)', () => {
+		init(addScript(cloud));
+		addScript('//YOUR_CDN.example/embed.js?key=K');
+		join();
+		join(addScript('https://site.example/app.js?key=K'));
+		expect(iframely.config).toEqual({});
+		expect(iframely.CDN).toBe(defaultCdn);
+	});
+
+	it('sends a theme it adds to the embeds already on the page', () => {
+		init(addScript(cloud));
+		const setTheme = vi.fn();
+		iframely.setTheme = setTheme;
+		try {
+			join(addScript('https://static.example.com/js/embed.js?theme=dark'));
+			expect(iframely.config).toEqual({ theme: 'dark' });
+			expect(setTheme).toHaveBeenCalledWith('dark');
+
+			// A theme the page has is not sent again.
+			setTheme.mockClear();
+			join(addScript('https://static.example.com/js/embed.js?theme=light'));
+			expect(iframely.config).toEqual({ theme: 'dark' });
+			expect(setTheme).not.toHaveBeenCalled();
+		} finally {
+			delete (iframely as any).setTheme;
+		}
 	});
 });
 

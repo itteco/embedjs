@@ -24,11 +24,13 @@ function normalizeCdn(cdn: string): string {
 
 // `cdn` is not a config value but the host of the iframes (iframely.CDN):
 // endpoints are built on it and iframes are recognised by it. Empty and
-// disabled values are ignored. Returns whether the value was applied.
+// disabled values are ignored. Returns whether the value was applied, and
+// notes it on the shared core for a copy that runs later (see joinCore).
 function setCdn(value: unknown): boolean {
 	const cdn = typeof value === 'string' ? normalizeCdn(value) : '';
 	if (cdn && cdn !== '0' && cdn !== 'false') {
 		iframely.CDN = cdn;
+		iframely._cdnSet = true;
 		return true;
 	}
 	return false;
@@ -370,13 +372,24 @@ function renewDefaultStyles(): void {
 export function addQueryString(href: string, options: Record<string, any>): string {
 	const params: string[] = [];
 
+	// The parameters the address has already, by their whole names: `_hotkey=1`
+	// is not a `key`. The one exception is as old as the library: an address
+	// with `api_key` is not given a `key` too.
+	const query = href.indexOf('?');
+	const present = (query === -1 ? '' : href.slice(query + 1))
+		.split('&')
+		.filter((pair) => pair.indexOf('=') > -1)
+		.map((pair) => pair.slice(0, pair.indexOf('=')));
+	const has = (key: string) =>
+		present.indexOf(key) > -1 || (key === 'key' && present.indexOf('api_key') > -1);
+
 	Object.keys(options).forEach((key) => {
 		let value = options[key];
 
 		// array is used e.g. for import: uris and ids
 		if (Array.isArray(value)) {
 			value.forEach((item) => params.push(key + '=' + encodeURIComponent(item)));
-		} else if (typeof value !== 'undefined' && href.indexOf(key + '=') === -1) {
+		} else if (typeof value !== 'undefined' && !has(key)) {
 			// set explicitly in options, skip undefines
 
 			// Do not convert boolean for _option.
@@ -389,6 +402,68 @@ export function addQueryString(href: string, options: Record<string, any>): stri
 	});
 
 	return params.length ? href + (href.indexOf('?') > -1 ? '&' : '?') + params.join('&') : href;
+}
+
+// What an embed's own options cannot set: the page's key, the host of the
+// iframe (`CDN` is how getEndpoint is told it) and what the library sets.
+// `uri` and `ids` are how the library names the page of an embed to the import
+// endpoint, so they are not left for a link to set either.
+const RESERVED_EMBED_OPTIONS = ['url', 'uri', 'ids', 'v', 'app', 'key', 'api_key', 'cdn', 'CDN'];
+
+// The links already reported for an attribute with a name that cannot be read.
+const warnedEmbedOptions = new WeakSet<Element>();
+
+// The URL options of one embed, from the `data-iframely-options` attribute of
+// its link: a query string without the `?`, such as "_start=30&theme=dark".
+// It is read the way `new URLSearchParams(options).toString()` writes one: `+`
+// is a space and percent-encoding is decoded. Values go into the address as
+// written: `true` stays `true`, where a boolean of the page's config becomes
+// 1 or 0 (addQueryString). The attribute comes with stored content, so names
+// are limited to what can go into a query string as it is, and a pair with
+// any other name is skipped.
+export function getEmbedOptions(el: Element): Record<string, string> {
+	const options: Record<string, string> = {};
+	const query = (el.getAttribute('data-iframely-options') || '').trim();
+	if (!query) {
+		return options;
+	}
+
+	// Content that was escaped twice has `&amp;` for `&`, as a script src may
+	// (scriptSrc), and an attribute written by hand may break a line or leave
+	// spaces around a name or a value. Of two pairs with one name, the last
+	// is used.
+	let unread = false;
+	new URLSearchParams(query.replace(/&amp;/gi, '&')).forEach((value, key) => {
+		const name = key.trim();
+		if (!/^[\w-]+$/.test(name)) {
+			unread = true;
+		} else if (RESERVED_EMBED_OPTIONS.indexOf(name) === -1) {
+			options[name] = value.trim();
+		}
+	});
+
+	// Once for a link: the import loader reads the attribute before the link
+	// is built, and a link that stays on the page is read again.
+	if (unread && !warnedEmbedOptions.has(el)) {
+		warnedEmbedOptions.add(el);
+		console.warn(
+			'Iframely cannot read "data-iframely-options": expected options like "_start=30&theme=dark" in',
+			el
+		);
+	}
+	return options;
+}
+
+// The iframes whose link set `theme` in its own options. A theme given to the
+// page or to a container passes them by: see setTheme() in theme.ts.
+const ownTheme = new WeakSet<Element>();
+
+export function keepOwnTheme(iframe: Element): void {
+	ownTheme.add(iframe);
+}
+
+export function hasOwnTheme(iframe: Element): boolean {
+	return ownTheme.has(iframe);
 }
 
 export function getEndpoint(
@@ -448,14 +523,48 @@ function findOwnScript(): Element | null {
 	return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 }
 
-// The settings in a script src query string. ?cancel=0 is the pre-2.0
-// spelling of ?cancel_link=url, which wins when both are given: it is applied
-// later, by configure().
-function scriptSettings(src: string): Record<string, string> {
+// The tags that can be a copy of the library; SCRIPT_RE tells which are.
+const SCRIPT_TAGS = 'script[src*="embed.js"], script[src*="iframely.js"]';
+
+// The host of an embed.js / iframely.js tag on the page with a key in its
+// query string, for a page that has no key: the copy that runs the page did
+// not read it. It reads another tag only when its own has no settings, and
+// only from a host it can trust (see readScriptSettings); the copy of that
+// tag hands the key over if it runs and joins the core (joinCore). '' when
+// there is no such tag.
+export function unreadKeyHost(): string {
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
+		const src = scriptSrc(script);
+		const host = scriptHost(src);
+		const query = parseQueryString(src, ['key', 'api_key']);
+		if (host && iframely.SCRIPT_RE.test(src) && (query.key || query.api_key)) {
+			return host;
+		}
+	}
+	return '';
+}
+
+// The host of a full script URL, in lower case; '' when it has none (file:).
+function scriptHost(src: string): string {
+	const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
+	return m ? m[1].toLowerCase() : '';
+}
+
+// The settings in a script src query string, without those `skip` names.
+// ?cancel=0 is the pre-2.0 spelling of ?cancel_link=url, which wins when both
+// are given: it is applied later, by configure().
+function scriptSettings(src: string, skip?: (name: string) => boolean): Record<string, string> {
 	const options = parseQueryString(
 		src,
 		iframely.SUPPORTED_QUERY_STRING.concat('cdn', 'cancel', 'cancel_link', 'nonce')
 	);
+	if (skip) {
+		Object.keys(options).forEach((name) => {
+			if (skip(name)) {
+				delete options[name];
+			}
+		});
+	}
 	if (options.cancel) {
 		if (options.cancel === '0' || options.cancel === 'false') {
 			setCancelLink('url');
@@ -478,14 +587,21 @@ function scriptSettings(src: string): Record<string, string> {
 //   own tag, the first other embed.js / iframely.js tag that carries settings
 //   provides them: API embed codes add the cloud script without a query
 //   string, and it may be the copy that boots on a page whose own tag has
-//   the key.
+//   the key. Such a tag is read only from a host that can be the page's
+//   Iframely script: an Iframely domain or the CDN, the host of `ownScript`,
+//   or the host of the page. And it only adds to what the page has set: a
+//   pre-set config, the key in either spelling included, and a configured
+//   CDN stay as they are.
 function readScriptSettings(
 	ownScript: Element | null,
 	cdnConfigured: boolean
 ): Record<string, string> {
+	let ownHost = '';
+
 	if (ownScript) {
 		const src = scriptSrc(ownScript);
 		const options = scriptSettings(src);
+		ownHost = scriptHost(src);
 
 		const m = src.match(iframely.CDN_RE);
 		if (m && !options.cdn && !cdnConfigured) {
@@ -497,15 +613,23 @@ function readScriptSettings(
 		}
 	}
 
-	const scripts = document.querySelectorAll(
-		'script[src*="embed.js"], script[src*="iframely.js"]'
-	);
+	const hosts = knownDomains()
+		.concat(ownHost, document.location.host)
+		.map((host) => host.toLowerCase());
 
-	for (const script of scripts) {
+	const pageHas = alreadySet(cdnConfigured);
+
+	for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
 		const src = scriptSrc(script);
+		const host = scriptHost(src);
 
-		if (script !== ownScript && iframely.SCRIPT_RE.test(src)) {
-			const options = scriptSettings(src);
+		if (
+			script !== ownScript &&
+			iframely.SCRIPT_RE.test(src) &&
+			host &&
+			hosts.indexOf(host) > -1
+		) {
+			const options = scriptSettings(src, pageHas);
 
 			if (Object.keys(options).length > 0) {
 				return options;
@@ -514,6 +638,84 @@ function readScriptSettings(
 	}
 
 	return {};
+}
+
+// Tells the settings of a script tag that are set already and so are not
+// taken from a tag that only adds to them. The key counts in either
+// spelling, and `cancel` is the old name of `cancel_link`.
+function alreadySet(cdnSet: boolean): (name: string) => boolean {
+	const config = iframely.config;
+	return (name) => {
+		if (name === 'cdn') {
+			return cdnSet;
+		}
+		if (name === 'key' || name === 'api_key') {
+			return config.key !== undefined || config.api_key !== undefined;
+		}
+		return config[name === 'cancel' ? 'cancel_link' : name] !== undefined;
+	};
+}
+
+// What a copy does when another copy has started the core (see bootCore). It
+// does not boot, but the tag that loaded it is the one tag it can trust
+// whatever its host, because this code runs from it. So it hands the core
+// that tag's settings, for what is not set yet, and the tag's host for the
+// CDN when the file sits at the root of one. A page with the cloud script of
+// API embed codes and a tag of its own then ends up with the same key and
+// CDN whichever copy starts first.
+//
+// The links the core could not build without a key are built when the tag
+// brings one, so they do not depend on which copy runs first either.
+//
+// The CDN counts as not set while it is an Iframely domain that the page did
+// not ask for: the default, or the host of the cloud script that started the
+// core. The host of the tag is not taken for it when it is an Iframely domain
+// too (the cloud script that runs second leaves the CDN as it is), nor when
+// it is the host of the page: no CDN serves the page itself, and such a page
+// works as long as the other copy starts first.
+export function joinCore(): void {
+	const ownScript = findOwnScript();
+	if (!ownScript) {
+		return;
+	}
+	const src = scriptSrc(ownScript);
+	const isIframelyDomain = (host: string) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
+	const cdnSet = !!iframely._cdnSet || !isIframelyDomain(normalizeCdn(iframely.CDN));
+	const options = scriptSettings(src, alreadySet(cdnSet));
+
+	const m = src.match(iframely.CDN_RE);
+	if (
+		m &&
+		!options.cdn &&
+		!cdnSet &&
+		!isIframelyDomain(m[1]) &&
+		m[1].toLowerCase() !== document.location.host
+	) {
+		options.cdn = m[1];
+	}
+
+	if (Object.keys(options).length > 0) {
+		iframely.configure(options);
+		// Like 'init': the embeds already on the page get the theme.
+		if (options.theme && iframely.config.theme) {
+			iframely.setTheme(iframely.config.theme);
+		}
+		if (options.key || options.api_key) {
+			loadKeylessLinks();
+		}
+	}
+}
+
+// Builds the links that were loaded before the page had a key. Those no
+// longer in the document are dropped.
+function loadKeylessLinks(): void {
+	const links = iframely._keylessLinks;
+	delete iframely._keylessLinks;
+	links?.forEach((link) => {
+		if (link.isConnected) {
+			iframely.trigger('load', link);
+		}
+	});
 }
 
 function requestSizeOfExistingIframes(domains: string[], root: ParentNode = document): void {

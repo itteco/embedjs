@@ -1,6 +1,6 @@
 {
 	"name": "@iframely/embed.js",
-	"version": "2.0.1",
+	"version": "2.1.0-next.1",
 	"description": "Iframely embeds for any site or app: auto-sized, lazy-loaded, and built from plain links with no server code. Script tag or ES module, SSR-safe, with TypeScript types.",
 	"keywords": [
 		"iframely",
@@ -78,14 +78,14 @@
 		}
 	},
 	"devDependencies": {
-		"@playwright/test": "^1.65.1",
-		"@types/node": "^24.19.2",
-		"jsdom": "^31.0.1",
+		"@playwright/test": "^1.66.1",
+		"@types/node": "^24.19.5",
+		"jsdom": "^31.3.0",
 		"oxfmt": "^0.80.0",
-		"oxlint": "^1.95.0",
+		"oxlint": "^1.99.0",
 		"typescript": "~7.0.2",
-		"vite": "^8.3.8",
-		"vitest": "^5.1.1"
+		"vite": "^8.4.5",
+		"vitest": "^5.1.2"
 	},
 	"license": "MIT"
 }

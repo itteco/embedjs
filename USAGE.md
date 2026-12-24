@@ -64,6 +64,38 @@ request codes with [`&omit_script=1`](https://iframely.com/docs/omit-script) and
 Links added after page load are picked up by calling `iframely.load()` again, or `iframely.load(anchor)` for a single
 link. `iframely.load(container, url)` appends a new link to a container and unfurls it in one step.
 
+**Options for one embed.** [URL options](https://iframely.com/docs/options) given in the script's query string or to
+`configure()` apply to every embed on the page. To set them for one embed, put them on its link, written like a query
+string without the `?`:
+
+```html
+<div class="iframely-embed"><div class="iframely-responsive">
+    <a href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" data-iframely-url
+       data-iframely-options="_start=30&theme=dark"></a>
+</div></div>
+```
+
+An option on a link replaces the same setting of the page for that embed, and the other settings of the page still
+apply. The page's key, the CDN host and the URL cannot be set this way. A link with options is always built as an
+iframe of its own, also when the other links of the page go into one import request. The attribute holds no key, so
+it is safe to keep in stored content.
+
+A value goes into the address of the iframe as you write it: `_cc=true` is sent as `_cc=true`. The attribute is read
+the way a browser's `URLSearchParams` reads a query string, so in a value you write by hand, `&` is `%26`, `+` is
+`%2B` and `%` is `%25`. A name may have letters, digits, `_` and `-`; a pair with any other name is skipped, with a
+warning in the console. In code, let `URLSearchParams` do the encoding. It takes the `query` object of the
+[options form](#4-options-form-url-options) as it is, so the options a user picked there can be stored like this:
+
+```js
+iframely.on('options-changed', function (id, container, query) {
+    // `link` is the <a> of the embed this form belongs to.
+    link.setAttribute('data-iframely-options', new URLSearchParams(query).toString());
+});
+```
+
+An embed with a `theme` in its options keeps that theme when `iframely.setTheme(theme)` changes the theme of the page.
+To change it later, name its iframe: `iframely.setTheme(theme, iframe)`.
+
 ## 2. ES module in a browser app
 
 ```js
@@ -106,11 +138,12 @@ module, and a pre-set `autorun: false` turns it off for the script tag and, like
 stays off.
 
 Sharing works only when the copy that initialises `window.iframely` first provides everything the later one needs.
-If a pre-2.0 `embed.js` (such as the cloud copy that API embed codes include) or an older 2.x release gets there
-first, the module does not start, and the methods that copy lacks (`unload()` and `configure()` for 1.x) are missing.
-The console then shows an `[iframely]` warning naming both copies and the missing methods; it also warns when the
-first copy is a different major version. Load a single copy: request API codes with `omit_script=1` or remove the
-other script tag.
+If a pre-2.0 `embed.js` gets there first, the module does not start, and the methods that copy lacks (`unload()` and
+`configure()` for 1.x) are missing. If an earlier 2.x release gets there first, such as a cloud copy that is behind
+your package, the module does not start either: the page works, but without what later releases added. The console
+then shows one `[iframely]` warning that names both copies and the problem: the missing methods, a different major
+version, or an earlier release. Load a single copy: request API codes with `omit_script=1` or remove the other
+script tag.
 
 ## 3. Server-side rendering
 
@@ -249,7 +282,7 @@ or edit the template literals in `src/options/renderer.ts` and rebuild.
 | `iframely.load(container)` | The same, inside one element (or shadow root) only. In import mode, the container's links are batched into one request. |
 | `iframely.load(anchor)` / `iframely.load(container, url)` | Unfurl one link, or append a new link to a container and unfurl it. |
 | `iframely.unload(container?)` | Remove built widgets and release their observers and timers. |
-| `iframely.setTheme(theme, container?)` | Switch live iframes to `auto`, `light` or `dark`. |
+| `iframely.setTheme(theme, container?)` | Switch live iframes to `auto`, `light` or `dark`. An embed with a `theme` of its own in `data-iframely-options` keeps it, unless `container` is its iframe. |
 | `iframely.on(event, cb)` | Subscribe to library events. Returns a function that removes the subscription. |
 | `iframely.off(event, cb)` | Remove every subscription of `cb` to the event. |
 | `iframely.buildOptionsForm(id, el, options, translator?)` | Render a URL options form (options bundle only). |

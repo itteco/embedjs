@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CORE_API, LIB_VERSION } from '../../src/constants';
+import { CORE_API, LIB_VERSION, createConstants } from '../../src/constants';
 
 // Simulates a page that loads embed.js first and embed-options.js second
 // (demo/double.html), or an app that imports '@iframely/embed.js' before
@@ -70,11 +70,17 @@ describe('a core booted by another copy', () => {
 		const warn = await importWith({ load, extendOptions });
 		expect(warn).toHaveBeenCalledTimes(1);
 		const message = warn.mock.calls[0][0];
-		expect(message).toContain('without LIB_VERSION');
+		expect(message).toContain(
+			`embed.js ${LIB_VERSION} found window.iframely already initialised`
+		);
+		expect(message).toContain('by embed.js 1.x and did not start');
 		expect(message).toContain('unload()');
 		expect(message).toContain('configure()');
 		expect(message).not.toContain('extendOptions()');
-		expect(message).toContain('omit_script=1');
+		// The section it links to is checked in readme-links.test.ts.
+		expect(message).toContain(
+			'Load a single copy (omit_script=1): https://github.com/itteco/embedjs#'
+		);
 		// The 1.x object keeps its own methods and gets none of ours.
 		expect((window as any).iframely.load).toBe(load);
 		expect((window as any).iframely.unload).toBeUndefined();
@@ -87,7 +93,7 @@ describe('a core booted by another copy', () => {
 		const { unload: _unload, ...older } = completeCore();
 		const warn = await importWith({ ...older, LIB_VERSION: withMajor(ourMajor) + '-older' });
 		expect(warn).toHaveBeenCalledTimes(1);
-		expect(warn.mock.calls[0][0]).toContain('lacks unload(),');
+		expect(warn.mock.calls[0][0]).toContain('that copy lacks unload().');
 		expect(warn.mock.calls[0][0]).not.toContain('configure()');
 	});
 
@@ -106,5 +112,79 @@ describe('a core booted by another copy', () => {
 			LIB_VERSION: withMajor(ourMajor) + '-other'
 		});
 		expect(warn).not.toHaveBeenCalled();
+	});
+
+	// A core of an earlier minor release has every method and none of the
+	// later features. The version of this copy is pinned, so the test does not
+	// depend on the release being built.
+	describe('of an earlier release of the same major', () => {
+		beforeEach(() => {
+			vi.doMock('../../src/constants', async (importOriginal) => ({
+				...(await importOriginal<object>()),
+				LIB_VERSION: '2.3.1'
+			}));
+		});
+
+		afterEach(() => {
+			vi.doUnmock('../../src/constants');
+		});
+
+		it('warns once when its minor version is lower, and still does not boot', async () => {
+			const warn = await importWith({ ...completeCore(), LIB_VERSION: '2.2.9' });
+			expect(warn).toHaveBeenCalledTimes(1);
+			const message = warn.mock.calls[0][0];
+			expect(message).toContain('embed.js 2.3.1 found window.iframely already initialised');
+			expect(message).toContain('by embed.js 2.2.9 and did not start');
+			expect(message).toContain('the page runs without what later releases added');
+			expect(message).toContain(
+				'Load a single copy (omit_script=1): https://github.com/itteco/embedjs#'
+			);
+			expect((window as any).iframely.LIB_VERSION).toBe('2.2.9');
+
+			await import('../../src/index-options');
+			expect(warn).toHaveBeenCalledTimes(1);
+		});
+
+		it('stays silent for the same minor version, whatever the patch, and for a later one', async () => {
+			for (const theirs of ['2.3.0', '2.3.1', '2.3.7', '2.4.0', '2.10.0', '2']) {
+				vi.resetModules();
+				const warn = await importWith({ ...completeCore(), LIB_VERSION: theirs });
+				expect(warn, theirs).not.toHaveBeenCalled();
+				vi.restoreAllMocks();
+			}
+		});
+	});
+
+	// The copy does not boot, but the tag that loaded it has the page's
+	// settings; see joinCore() in utils.ts.
+	describe('and the settings of its own tag', () => {
+		function runFromTag(src: string): void {
+			const script = document.createElement('script');
+			script.setAttribute('src', src);
+			Object.defineProperty(document, 'currentScript', {
+				configurable: true,
+				value: script
+			});
+		}
+
+		afterEach(() => {
+			delete (document as any).currentScript;
+		});
+
+		it('are handed to a complete core of the same major', async () => {
+			const configure = vi.fn();
+			runFromTag('//YOUR_CDN.example/embed.js?key=K');
+			await importWith({ ...createConstants(), ...completeCore(), configure });
+			expect(configure).toHaveBeenCalledTimes(1);
+			expect(configure).toHaveBeenCalledWith({ key: 'K', cdn: 'YOUR_CDN.example' });
+		});
+
+		it('are not handed to a 1.x core, which reads the tags by itself', async () => {
+			const extendOptions = vi.fn();
+			runFromTag('//YOUR_CDN.example/embed.js?key=K');
+			await importWith({ load: () => {}, extendOptions });
+			expect(extendOptions).not.toHaveBeenCalled();
+			expect((window as any).iframely.config).toEqual({ autorun: false });
+		});
 	});
 });

@@ -75,8 +75,14 @@ The HTML embed codes you get from Iframely APIs include the cloud copy of embed.
 `<script src="https://iframely.net/embed.js">`). If you self-host embed.js, remove that `<script>` tag: make your API calls
 with the [&omit_script=1](https://iframely.com/docs/omit-script) query string.
 
-If an older copy loads first (the 1.x cloud script, or a 2.x release missing newer methods), your copy logs a console
-warning that starts with `[iframely] embed.js ... found window.iframely already initialised` and does not start.
+If an older copy loads first, your copy does not start and logs a console warning that starts with
+`[iframely] embed.js ... found window.iframely already initialised`. The older copy can be a 1.x script that the page
+still has, or an earlier 2.x release: the cloud script is a 2.x release as well, and it can be behind the copy you
+host. With an earlier 2.x release the page keeps working, but without what later releases added: a 2.0 copy does not
+read `data-iframely-options`. Copies that differ only in the patch number share the page without a warning.
+
+To get rid of the warning, load a single copy as described above, or load your copy first: an older copy that runs
+second leaves the page to yours.
 
 ## Using embed.js without API calls
 
@@ -97,7 +103,17 @@ them from the `src` of the `<script>` tag that loaded it. This works only when t
 
 Other files named `embed.js` on the page, such as the scripts of Instagram and TikTok embeds, do not change these
 settings or the CDN. The script looks at other `embed.js` and `iframely.js` tags only when its own tag has no
-parameters: that covers a page where the cloud copy from API embed codes starts first and your tag carries the key.
+parameters, and only at tags on an Iframely domain, on your CDN, on the host of its own tag or on the host of the
+page. What it reads there adds to a config you pre-set and does not replace any of it. That covers a page where the
+cloud copy from API embed codes starts first and a `//cdn.iframe.ly/embed.js?key=...` tag carries the key.
+
+The cloud copy does not read a self-hosted tag on any other host. On a page that loads both, your copy brings its
+settings itself: when it runs second it does not start, but it hands the settings of its own tag to the copy that
+did, for what is not set by then, and with them the host of a `//YOUR_CDN/embed.js` tag as the CDN. Plain links that
+the first copy tried before that, without a key, are built once your copy brings it. Until then they stay links, and
+the console warning about them names the host of the tag whose key was not read. To rule that out, load a single copy,
+as the [section above](#omit-cloud-embedjs-from-api-responses) describes, or pre-set the config, which applies
+whichever copy starts first.
 
 You can also pre-set the config before the script loads:
 

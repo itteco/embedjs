@@ -175,6 +175,10 @@ type CustomEventName<E extends string> = E extends IframelyEventName ? never : E
 export interface Iframely {
 	config: IframelyConfig;
 	_loaded?: boolean;
+	/** @internal The page set the CDN explicitly, be it to an Iframely domain. */
+	_cdnSet?: boolean;
+	/** @internal Links not built for want of a key, for a copy that brings one. */
+	_keylessLinks?: Set<HTMLAnchorElement>;
 
 	// events.ts
 	/**
@@ -216,6 +220,11 @@ export interface Iframely {
 	findIframe(options: FindIframeOptions): HTMLIFrameElement | undefined;
 
 	// theme.ts
+	/**
+	 * Sets the theme of the page, or of the embeds in `container`. An embed with
+	 * a `theme` in its own data-iframely-options keeps it, unless `container` is
+	 * its iframe.
+	 */
 	setTheme(theme?: string, container?: Element): void;
 
 	// import.ts

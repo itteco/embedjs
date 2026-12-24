@@ -1,4 +1,4 @@
-/*! @iframely/embed.js 2.0.1 | MIT | https://github.com/itteco/embedjs */
+/*! @iframely/embed.js 2.1.0-next.1 | MIT | https://github.com/itteco/embedjs */
 (function() {
 
 // src/iframely.ts
@@ -16,7 +16,7 @@
 	});
 
 // src/constants.ts
-	var LIB_VERSION = "2.0.1";
+	var LIB_VERSION = "2.1.0-next.1";
 	var CORE_API = [
 		"addEventListener",
 		"buildImportWidgets",
@@ -239,6 +239,7 @@
 		const cdn = typeof value === "string" ? normalizeCdn(value) : "";
 		if (cdn && cdn !== "0" && cdn !== "false") {
 			iframely.CDN = cdn;
+			iframely._cdnSet = true;
 			return true;
 		}
 		return false;
@@ -408,15 +409,53 @@
 	}
 	function addQueryString(href, options) {
 		const params = [];
+		const query = href.indexOf("?");
+		const present = (query === -1 ? "" : href.slice(query + 1)).split("&").filter((pair) => pair.indexOf("=") > -1).map((pair) => pair.slice(0, pair.indexOf("=")));
+		const has = (key) => present.indexOf(key) > -1 || key === "key" && present.indexOf("api_key") > -1;
 		Object.keys(options).forEach((key) => {
 			let value = options[key];
 			if (Array.isArray(value)) value.forEach((item) => params.push(key + "=" + encodeURIComponent(item)));
-			else if (typeof value !== "undefined" && href.indexOf(key + "=") === -1) {
+			else if (typeof value !== "undefined" && !has(key)) {
 				if (typeof value === "boolean" && key.charAt(0) !== "_") value = value ? 1 : 0;
 				params.push(key + "=" + encodeURIComponent(value));
 			}
 		});
 		return params.length ? href + (href.indexOf("?") > -1 ? "&" : "?") + params.join("&") : href;
+	}
+	var RESERVED_EMBED_OPTIONS = [
+		"url",
+		"uri",
+		"ids",
+		"v",
+		"app",
+		"key",
+		"api_key",
+		"cdn",
+		"CDN"
+	];
+	var warnedEmbedOptions = /* @__PURE__ */ new WeakSet();
+	function getEmbedOptions(el) {
+		const options = {};
+		const query = (el.getAttribute("data-iframely-options") || "").trim();
+		if (!query) return options;
+		let unread = false;
+		new URLSearchParams(query.replace(/&amp;/gi, "&")).forEach((value, key) => {
+			const name = key.trim();
+			if (!/^[\w-]+$/.test(name)) unread = true;
+			else if (RESERVED_EMBED_OPTIONS.indexOf(name) === -1) options[name] = value.trim();
+		});
+		if (unread && !warnedEmbedOptions.has(el)) {
+			warnedEmbedOptions.add(el);
+			console.warn("Iframely cannot read \"data-iframely-options\": expected options like \"_start=30&theme=dark\" in", el);
+		}
+		return options;
+	}
+	var ownTheme = /* @__PURE__ */ new WeakSet();
+	function keepOwnTheme(iframe) {
+		ownTheme.add(iframe);
+	}
+	function hasOwnTheme(iframe) {
+		return ownTheme.has(iframe);
 	}
 	function getEndpoint(src, options, config_params) {
 		let endpoint = src;
@@ -443,8 +482,25 @@
 		const script = document.currentScript;
 		return script && iframely.SCRIPT_RE.test(scriptSrc(script)) ? script : null;
 	}
-	function scriptSettings(src) {
+	var SCRIPT_TAGS = "script[src*=\"embed.js\"], script[src*=\"iframely.js\"]";
+	function unreadKeyHost() {
+		for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
+			const src = scriptSrc(script);
+			const host = scriptHost(src);
+			const query = parseQueryString(src, ["key", "api_key"]);
+			if (host && iframely.SCRIPT_RE.test(src) && (query.key || query.api_key)) return host;
+		}
+		return "";
+	}
+	function scriptHost(src) {
+		const m = src.match(/^(?:https?:)?\/\/([^/]+)\//i);
+		return m ? m[1].toLowerCase() : "";
+	}
+	function scriptSettings(src, skip) {
 		const options = parseQueryString(src, iframely.SUPPORTED_QUERY_STRING.concat("cdn", "cancel", "cancel_link", "nonce"));
+		if (skip) Object.keys(options).forEach((name) => {
+			if (skip(name)) delete options[name];
+		});
 		if (options.cancel) {
 			if (options.cancel === "0" || options.cancel === "false") setCancelLink("url");
 			delete options.cancel;
@@ -452,22 +508,56 @@
 		return options;
 	}
 	function readScriptSettings(ownScript, cdnConfigured) {
+		let ownHost = "";
 		if (ownScript) {
 			const src = scriptSrc(ownScript);
 			const options = scriptSettings(src);
+			ownHost = scriptHost(src);
 			const m = src.match(iframely.CDN_RE);
 			if (m && !options.cdn && !cdnConfigured) iframely.CDN = m[1];
 			if (Object.keys(options).length > 0) return options;
 		}
-		const scripts = document.querySelectorAll("script[src*=\"embed.js\"], script[src*=\"iframely.js\"]");
-		for (const script of scripts) {
+		const hosts = knownDomains().concat(ownHost, document.location.host).map((host) => host.toLowerCase());
+		const pageHas = alreadySet(cdnConfigured);
+		for (const script of document.querySelectorAll(SCRIPT_TAGS)) {
 			const src = scriptSrc(script);
-			if (script !== ownScript && iframely.SCRIPT_RE.test(src)) {
-				const options = scriptSettings(src);
+			const host = scriptHost(src);
+			if (script !== ownScript && iframely.SCRIPT_RE.test(src) && host && hosts.indexOf(host) > -1) {
+				const options = scriptSettings(src, pageHas);
 				if (Object.keys(options).length > 0) return options;
 			}
 		}
 		return {};
+	}
+	function alreadySet(cdnSet) {
+		const config = iframely.config;
+		return (name) => {
+			if (name === "cdn") return cdnSet;
+			if (name === "key" || name === "api_key") return config.key !== void 0 || config.api_key !== void 0;
+			return config[name === "cancel" ? "cancel_link" : name] !== void 0;
+		};
+	}
+	function joinCore() {
+		const ownScript = findOwnScript();
+		if (!ownScript) return;
+		const src = scriptSrc(ownScript);
+		const isIframelyDomain = (host) => iframely.DOMAINS.indexOf(host.toLowerCase()) > -1;
+		const cdnSet = !!iframely._cdnSet || !isIframelyDomain(normalizeCdn(iframely.CDN));
+		const options = scriptSettings(src, alreadySet(cdnSet));
+		const m = src.match(iframely.CDN_RE);
+		if (m && !options.cdn && !cdnSet && !isIframelyDomain(m[1]) && m[1].toLowerCase() !== document.location.host) options.cdn = m[1];
+		if (Object.keys(options).length > 0) {
+			iframely.configure(options);
+			if (options.theme && iframely.config.theme) iframely.setTheme(iframely.config.theme);
+			if (options.key || options.api_key) loadKeylessLinks();
+		}
+	}
+	function loadKeylessLinks() {
+		const links = iframely._keylessLinks;
+		delete iframely._keylessLinks;
+		links?.forEach((link) => {
+			if (link.isConnected) iframely.trigger("load", link);
+		});
 	}
 	function requestSizeOfExistingIframes(domains, root = document) {
 		root.querySelectorAll(iframeSelector(domains)).forEach((iframe) => {
@@ -588,7 +678,7 @@
 	}
 	function setThemeInAllIframes(parent, theme) {
 		const iframes = parent.getElementsByTagName("iframe");
-		for (let i = 0; i < iframes.length; i++) setThemeInIframe(iframes[i], theme);
+		for (let i = 0; i < iframes.length; i++) if (!hasOwnTheme(iframes[i])) setThemeInIframe(iframes[i], theme);
 	}
 	function boot$10() {
 		iframely.setTheme = (theme, container) => {
@@ -710,7 +800,7 @@
 			const options = parseQueryString(src, iframely.SUPPORTED_QUERY_STRING.concat("url"));
 			let url = options.url;
 			delete options.url;
-			let skipImport = options.import === "0" || options.import === "false" || options.playerjs === "1" || options.playerjs === "true";
+			let skipImport = options.import === "0" || options.import === "false" || options.playerjs === "1" || options.playerjs === "true" || Object.keys(getEmbedOptions(el)).length > 0;
 			if (!skipImport) {
 				const mBase = src.match(iframely.BASE_RE);
 				options.CDN = mBase && mBase[0];
@@ -879,14 +969,17 @@
 			if (isElement(el) && el.nodeName === "A" && (el.getAttribute("data-iframely-url") || el.getAttribute("href")) && !el.hasAttribute("data-import-uri")) unfurl(el);
 		});
 	}
+	var KEY_HELP = "https://github.com/itteco/embedjs#using-embedjs-without-api-calls";
 	function unfurl(el) {
 		if (!el.getAttribute("data-iframely-url") && !el.getAttribute("href")) return;
 		let src;
+		const embedOptions = getEmbedOptions(el);
 		const dataIframelyUrl = el.getAttribute("data-iframely-url");
 		if (dataIframelyUrl && /^((?:https?:)?\/\/[^/]+)\/\w+/i.test(dataIframelyUrl)) src = getEndpoint(dataIframelyUrl, {
 			v: iframely.API_VERSION,
 			app: 1,
-			theme: iframely.config.theme
+			theme: iframely.config.theme,
+			...embedOptions
 		});
 		else if ((iframely.config.api_key || iframely.config.key) && iframely.CDN) {
 			if (!el.getAttribute("href")) {
@@ -897,16 +990,23 @@
 				url: el.getAttribute("href"),
 				v: iframely.API_VERSION,
 				app: 1,
-				theme: iframely.config.theme
+				theme: iframely.config.theme,
+				...embedOptions
 			}, iframely.SUPPORTED_QUERY_STRING);
-		} else console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js");
+		} else {
+			const host = unreadKeyHost();
+			console.warn("Iframely cannot build embeds: api key is required as query-string of embed.js" + (host ? `; the copy that runs the page did not read the key of the embed.js tag on ${host}. Load a single copy (omit_script=1) or pre-set the config: ${KEY_HELP}` : ""));
+			(iframely._keylessLinks ||= /* @__PURE__ */ new Set()).add(el);
+		}
 		if (!src) el.removeAttribute("data-iframely-url");
 		else {
 			const iframe = document.createElement("iframe");
 			iframe.setAttribute("allowfullscreen", "");
 			iframe.setAttribute("allow", "autoplay *; encrypted-media *; ch-prefers-color-scheme *");
 			if (el.hasAttribute("data-img")) iframe.setAttribute("data-img", el.getAttribute("data-img"));
-			const isLazy = el.hasAttribute("data-lazy") || el.hasAttribute("data-img") || /&lazy=1/.test(src) || iframely.config.lazy;
+			if (embedOptions.theme !== void 0 && !("theme" in parseQueryString(dataIframelyUrl || "", ["theme"]))) keepOwnTheme(iframe);
+			const lazy = parseQueryString(src, ["lazy"]).lazy;
+			const isLazy = el.hasAttribute("data-lazy") || el.hasAttribute("data-img") || (lazy ? lazy !== "0" && lazy !== "false" : iframely.config.lazy);
 			const text = el.textContent;
 			if (text && text !== "") iframe.textContent = text;
 			let wrapper = getIframeWrapper(el, true);
@@ -1268,7 +1368,7 @@
 	function bootCore() {
 		if (typeof window === "undefined") return false;
 		if (iframely._loaded) {
-			warnIfForeignCore();
+			if (!checkCore()) joinCore();
 			return false;
 		}
 		iframely._loaded = true;
@@ -1290,20 +1390,27 @@
 		iframely.trigger("init");
 		return true;
 	}
-	var warnedForeignCore = false;
-	function warnIfForeignCore() {
-		if (warnedForeignCore) return;
+	var SINGLE_COPY = "https://github.com/itteco/embedjs#omit-cloud-embedjs-from-api-responses";
+	var warned = false;
+	function checkCore() {
 		const missing = CORE_API.filter((name) => typeof iframely[name] !== "function");
 		const theirs = iframely.LIB_VERSION;
-		const otherMajor = typeof theirs === "string" && major(theirs) !== major("2.0.1");
-		if (!missing.length && !otherMajor) return;
-		warnedForeignCore = true;
-		const owner = typeof theirs === "string" ? "embed.js " + theirs : "an embed.js without LIB_VERSION (1.x)";
-		const problem = missing.length ? "its core lacks " + missing.map((name) => name + "()").join(", ") + ", so calls to them will fail" : "it is a different major version, so its methods may not behave as this version documents";
-		console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} and did not start; ${problem}. Load a single copy: remove the other <script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.`);
+		const known = typeof theirs === "string";
+		const otherMajor = known && major(theirs) !== major("2.1.0-next.1");
+		const foreign = missing.length > 0 || otherMajor;
+		const older = known && minor(theirs) < minor("2.1.0-next.1");
+		if ((foreign || older) && !warned) {
+			warned = true;
+			const problem = missing.length ? "that copy lacks " + missing.join("(), ") + "()" : otherMajor ? "that copy is a different major version" : "the page runs without what later releases added";
+			console.warn(`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by embed.js ${known ? theirs : "1.x"} and did not start; ${problem}. Load a single copy (omit_script=1): ${SINGLE_COPY}`);
+		}
+		return foreign;
 	}
 	function major(version) {
 		return version.split(".")[0];
+	}
+	function minor(version) {
+		return Number(version.split(".")[1]);
 	}
 
 // src/options/form-generator.ts

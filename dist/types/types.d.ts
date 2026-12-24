@@ -156,6 +156,10 @@ type CustomEventName<E extends string> = E extends IframelyEventName ? never : E
 export interface Iframely {
     config: IframelyConfig;
     _loaded?: boolean;
+    /** @internal The page set the CDN explicitly, be it to an Iframely domain. */
+    _cdnSet?: boolean;
+    /** @internal Links not built for want of a key, for a copy that brings one. */
+    _keylessLinks?: Set<HTMLAnchorElement>;
     /**
      * Subscribe to a library event (see {@link IframelyEvents}) or a custom one.
      * Returns a function that removes this subscription.
@@ -189,6 +193,11 @@ export interface Iframely {
     extendOptions(options: IframelyConfig | undefined): void;
     getElementComputedStyle(el: Element, style: string): string | undefined;
     findIframe(options: FindIframeOptions): HTMLIFrameElement | undefined;
+    /**
+     * Sets the theme of the page, or of the embeds in `container`. An embed with
+     * a `theme` in its own data-iframely-options keeps it, unless `container` is
+     * its iframe.
+     */
     setTheme(theme?: string, container?: Element): void;
     addEventListener(elem: EventTarget, type: string, handler: (e: any) => void): void;
     isTouch(): boolean;

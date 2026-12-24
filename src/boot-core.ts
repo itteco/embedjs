@@ -2,7 +2,7 @@ import iframely from './iframely.js';
 import { CORE_API, LIB_VERSION } from './constants.js';
 import { boot as bootConst } from './const.js';
 import { boot as bootEvents } from './events.js';
-import { boot as bootUtils } from './utils.js';
+import { boot as bootUtils, joinCore } from './utils.js';
 import { boot as bootMessaging } from './messaging.js';
 import { boot as bootIntersection } from './intersection.js';
 import { boot as bootTheme } from './theme.js';
@@ -28,7 +28,11 @@ export function bootCore(): boolean {
 		return false;
 	}
 	if (iframely._loaded) {
-		warnIfForeignCore();
+		// A core this copy can rely on gets the settings of this copy's tag.
+		// A foreign one is left alone: a 1.x core reads every tag by itself.
+		if (!checkCore()) {
+			joinCore();
+		}
 		return false;
 	}
 	iframely._loaded = true;
@@ -55,43 +59,59 @@ export function bootCore(): boolean {
 	return true;
 }
 
-let warnedForeignCore = false;
+// Where the warning below sends the reader: the section says how a page ends
+// up with two copies and how to load one.
+const SINGLE_COPY = 'https://github.com/itteco/embedjs#omit-cloud-embedjs-from-api-responses';
+
+let warned = false;
 
 // Several bundles share one core by design (embed.js + embed-options.js, or
 // the cloud script + the npm module). This copy cannot boot onto a core that
 // another copy booted: that copy's listeners and widgets live in its own
-// closure. So when the shared core is not one this copy can rely on, say so
-// once instead of leaving the page to a bare "... is not a function":
-// - it lacks methods this copy provides (a 1.x core, typically the cloud
-//   embed.js that Iframely API embed codes append, or an older release of
+// closure. So when the shared core is not the one this copy would have
+// booted, say so once, instead of leaving the page to a bare "... is not a
+// function" or to a feature that does nothing:
+// - it lacks methods this copy provides (a 1.x core, or an older release of
 //   this major missing a newer method);
-// - or it reports a different major version, whose methods may behave
-//   differently even where the names match.
-function warnIfForeignCore(): void {
-	if (warnedForeignCore) {
-		return;
-	}
+// - it reports a different major version, whose methods may behave
+//   differently even where the names match;
+// - it is an earlier minor release of this major. Every method is there, but
+//   not what later releases added without a new one: a 2.0 core does not
+//   read data-iframely-options. Patch releases add no features, so a
+//   difference in the patch number alone is not reported.
+// The text is in every bundle, so it is kept short and leaves the ways out to
+// the README.
+// Returns whether the core is foreign, the first two cases: one this copy
+// leaves alone.
+function checkCore(): boolean {
 	const missing = CORE_API.filter((name) => typeof iframely[name] !== 'function');
 	const theirs: unknown = iframely.LIB_VERSION;
-	const otherMajor = typeof theirs === 'string' && major(theirs) !== major(LIB_VERSION);
-	if (!missing.length && !otherMajor) {
-		return;
+	// A core without a version is 1.x: LIB_VERSION came with 2.0.
+	const known = typeof theirs === 'string';
+	const otherMajor = known && major(theirs) !== major(LIB_VERSION);
+	const foreign = missing.length > 0 || otherMajor;
+	const older = known && minor(theirs) < minor(LIB_VERSION);
+	if ((foreign || older) && !warned) {
+		warned = true;
+		const problem = missing.length
+			? 'that copy lacks ' + missing.join('(), ') + '()'
+			: otherMajor
+				? 'that copy is a different major version'
+				: 'the page runs without what later releases added';
+		console.warn(
+			`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by embed.js ` +
+				`${known ? theirs : '1.x'} and did not start; ${problem}. ` +
+				`Load a single copy (omit_script=1): ${SINGLE_COPY}`
+		);
 	}
-	warnedForeignCore = true;
-	const owner =
-		typeof theirs === 'string' ? 'embed.js ' + theirs : 'an embed.js without LIB_VERSION (1.x)';
-	const problem = missing.length
-		? 'its core lacks ' +
-			missing.map((name) => name + '()').join(', ') +
-			', so calls to them will fail'
-		: 'it is a different major version, so its methods may not behave as this version documents';
-	console.warn(
-		`[iframely] embed.js ${LIB_VERSION} found window.iframely already initialised by ${owner} ` +
-			`and did not start; ${problem}. Load a single copy: remove the other ` +
-			'<script src=".../embed.js"> (request API embed codes with omit_script=1) or load this one first.'
-	);
+	return foreign;
 }
 
 function major(version: string): string {
 	return version.split('.')[0];
+}
+
+// NaN for a version without a minor number, which compares as not older.
+function minor(version: string): number {
+	return Number(version.split('.')[1]);
 }

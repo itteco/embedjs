@@ -1,5 +1,63 @@
 # Changelog
 
+## 2.1.0-next.1 (2026-12-11)
+
+First pre-release of 2.1. Options for one embed in `data-iframely-options`, and safer handling of the settings and
+the key on a page with two copies of the script, on top of 2.0.1.
+
+### Added
+
+- Options for one embed. A link can carry the [URL options](https://iframely.com/docs/options) of its embed in a
+  `data-iframely-options` attribute, written like a query string: `data-iframely-options="_start=30&theme=dark"`.
+  They go into the address of that embed's iframe, where an option replaces the same setting of the page and the
+  other settings of the page still apply. Before, options could only be set for the whole page, or by writing the
+  full iframe address with the key into `data-iframely-url`. The attribute cannot set the key, the CDN host or the
+  URL, and a link that has it is built as an iframe of its own instead of joining an import request. A `theme` set
+  this way stays with the embed when `iframely.setTheme(theme)` changes the theme of the page;
+  `iframely.setTheme(theme, iframe)` still changes it. See [USAGE.md](USAGE.md#markup-the-script-works-with).
+
+### Fixed
+
+- Another widget's `embed.js?...` tag can no longer provide the settings of the page. 2.0.1 still read the first
+  other `embed.js` or `iframely.js` tag with a query string when the script's own tag had none, and when there was no
+  own tag at all (the ES module, a bundled script). What it found there replaced a pre-set config, the key included,
+  and its `?cdn=` became the CDN. Such a tag is now read only from an Iframely domain, your CDN, the host of the
+  script's own tag or the host of the page, and it only adds settings the page has not set: a pre-set key, in either
+  spelling, and a configured CDN stay as they are.
+
+### Changed
+
+- A copy of the script that runs after another one has started hands over the settings of its own tag. It still does
+  not start, but what its tag has and the page has not set yet is given to the first copy, and so is the host of the
+  tag as the CDN, when the file is at the root of a host (`//YOUR_CDN/embed.js`) and the CDN is still an Iframely
+  domain the page did not set itself (`?cdn=`, the pre-set config or `configure({ cdn })`). A page with the cloud
+  script from API embed codes and a `//YOUR_CDN/embed.js?key=...` tag used to build its iframes on `cdn.iframe.ly` or
+  on `YOUR_CDN` depending on which copy started first; now it is `YOUR_CDN` either way. A page with two tags that have
+  different settings gets those of the second tag added to those of the first.
+- The copy that starts first no longer takes the key from a self-hosted `embed.js?key=...` tag on another host, such
+  as an asset host or a CDN host the page has not configured: see Fixed. The key now arrives when the self-hosted
+  copy runs, and the plain links that the first copy could not build without it are built then. To avoid the wait and
+  the console warning about those links, load a single copy (request the codes with `omit_script=1`), or pre-set the
+  config, which applies whichever copy starts first: `window.iframely = { config: { key: '...', cdn: 'YOUR_CDN' } }`.
+  A `//cdn.iframe.ly/embed.js?key=...` tag, or one on the host of the page, is read at the start as before.
+- The warning about a link that cannot be built without a key names the host of an `embed.js` or `iframely.js` tag
+  on the page that has a key the copy running the page did not read, and says what to do: load a single copy
+  (`omit_script=1`) or pre-set the config. Before, it only said that a key is required, on a page that had one in a
+  tag.
+- A copy that finds the page already run by an earlier minor release of 2.x says so in the console, once. Such a
+  copy has every method, so nothing was reported before, and the page ran without the features of the later release:
+  a 2.0 copy that starts first does not read `data-iframely-options`. It is the warning a 1.x copy gets, with a
+  reason of its own. Copies that differ only in the patch number stay silent.
+- That warning, about another copy that started first, is shorter. It still starts with
+  `[iframely] embed.js ... found window.iframely already initialised` and names both copies and the problem: the
+  missing methods, a different major version, or an earlier release. In place of the advice it spelled out, it ends
+  with `Load a single copy (omit_script=1):` and a link to the
+  [README section](README.md#omit-cloud-embedjs-from-api-responses) on loading a single copy.
+- Whether a link's embed is lazy-loaded follows the `lazy` parameter of its iframe address, which comes from
+  `data-iframely-options` or from a full `data-iframely-url`, and the page's `lazy` setting only when the address has
+  none. So `lazy=0` on a link, in either attribute, turns lazy loading off for that embed on a page with `lazy` on,
+  and `lazy=true` is read like `lazy=1`. Before, a link could turn lazy loading on with `lazy=1` but not off.
+
 ## 2.0.1 (2026-11-25)
 
 A fix for pages that also load another provider's `embed.js`, such as an Instagram or TikTok embed, on top of 2.0.0.

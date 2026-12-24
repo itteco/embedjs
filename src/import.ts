@@ -202,12 +202,15 @@ function makeImportAPICall(elements: ArrayLike<Element>, root: ParentNode): void
 		let url = options.url; // can be undefined for IDs
 		delete options.url;
 
-		// skip import on import=0, playerjs=1
+		// skip import on import=0, playerjs=1, and for an embed with options
+		// of its own (data-iframely-options): one import request has one set
+		// of parameters for all its links
 		let skipImport =
 			options.import === '0' ||
 			options.import === 'false' ||
 			options.playerjs === '1' ||
-			options.playerjs === 'true';
+			options.playerjs === 'true' ||
+			Object.keys(utils.getEmbedOptions(el)).length > 0;
 
 		// or if link's query-string params or CDN are different from the others
 		if (!skipImport) {
