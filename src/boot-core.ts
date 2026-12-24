@@ -12,7 +12,6 @@ import { boot as bootLazyImgPlaceholder } from './lazy-img-placeholder.js';
 import { boot as bootLazyIframe } from './lazy-iframe.js';
 import { boot as bootWidgetCancel } from './widget-cancel.js';
 import { boot as bootWidgetResize } from './widget-resize.js';
-import { boot as bootPosts } from './posts.js';
 import { boot as bootWidgetClick } from './widget-click.js';
 import { boot as bootWidgetOptions } from './widget-options.js';
 import { boot as bootDeprecated } from './deprecated.js';
@@ -52,7 +51,6 @@ export function bootCore(): boolean {
 	bootLazyIframe();
 	bootWidgetCancel();
 	bootWidgetResize();
-	bootPosts();
 	bootWidgetClick();
 	bootWidgetOptions();
 	bootDeprecated();
